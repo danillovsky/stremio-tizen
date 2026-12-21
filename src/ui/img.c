@@ -7,6 +7,7 @@
 #include "ui/etc.h"
 #include "core/net.h"
 #include "core/store.h"
+#include "core/sbthread.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -919,11 +920,11 @@ int img_init(const char *dir) {
   fprintf(stderr, "[img] %d workers, %d decoding at once\n", n, decMax);
   for (int i = 0; i < n; i++) {
     pthread_t t;
-    pthread_create(&t, NULL, worker, (void *)(intptr_t)i);
-    pthread_detach(t);
+    if (!sb_thread_start(&t, worker, (void *)(intptr_t)i))
+      pthread_detach(t);
   }
   pthread_t et; /* the one encoder (compressed copies of what was shown) */
-  if (!pthread_create(&et, NULL, encoder, NULL))
+  if (!sb_thread_start(&et, encoder, NULL))
     pthread_detach(et);
   return 1;
 }
