@@ -3,11 +3,10 @@
 name: Installer
 
 on:
-  push:
-    branches: [main, installer]
-    paths:
-      - "installer/**"
-      - ".github/workflows/installer.yml"
+  workflow_run: # after the TV app is built on main, so that the installer carries it
+    workflows: [Tizen]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
