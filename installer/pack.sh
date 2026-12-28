@@ -15,7 +15,8 @@ curl -fsSL --retry 3 -o "$W/cli" "https://github.com/Apps2Samsung/Apps2Samsung/r
 if command -v sha256sum >/dev/null; then GOT="$(sha256sum "$W/cli" | cut -d' ' -f1)"; else GOT="$(shasum -a 256 "$W/cli" | cut -d' ' -f1)"; fi
 [ "$GOT" = "$SUM" ] || { echo "apps2samsung-cli: wrong checksum" >&2; exit 1; }
 mkdir -p "$W/tool" "$W/package"
-case "$A" in *.zip) unzip -q "$W/cli" -d "$W/tool";; *) tar -xzf "$W/cli" -C "$W/tool";; esac
+# 7z: the Windows runner has no unzip
+case "$A" in *.zip) 7z x -bso0 -o"$W/tool" "$W/cli";; *) tar -xzf "$W/cli" -C "$W/tool";; esac
 BIN="$(find "$W/tool" -type f \( -name apps2samsung-cli -o -name apps2samsung-cli.exe \) | head -1)"
 [ -n "$BIN" ] || { echo "apps2samsung-cli is not in its archive" >&2; find "$W/tool" >&2; exit 1; }
 TOOL="$(dirname "$BIN")"
