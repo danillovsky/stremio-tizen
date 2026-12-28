@@ -27,7 +27,7 @@ public sealed class MainWindow : Window
     bool busy, busyInstall;
 
     readonly TextBlock appLine = Text("", 14, Soft), computerIp = Text("", 26, White, FontWeight.Bold), searchLine = Text("", 14, Soft), message = Text("", 15, White, FontWeight.Medium), detailText = Text("", 12, Soft);
-    readonly WrapPanel found = new() { Margin = new Thickness(0, 10, 0, 0) };
+    readonly WrapPanel found = new() { IsVisible = false, Margin = new Thickness(0, 10, 0, 0) };
     readonly TextBox address = new() { Watermark = "192.168.0.10", FontSize = 20, Width = 220, Height = 46, MaxLength = 15, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(10) };
     readonly Button search, install, remedy, openPage, showDetails;
     readonly ProgressBar bar = new() { Height = 6, Minimum = 0, Maximum = 100, Foreground = Purple, CornerRadius = new CornerRadius(3), IsVisible = false, Margin = new Thickness(0, 14, 0, 0) };
@@ -80,6 +80,12 @@ public sealed class MainWindow : Window
             new StackPanel { Children = { install, bar, new Border { Height = 14 }, message, actions, detailText } } } };
         Content = new ScrollViewer { Content = body };
         Closed += (_, _) => closing.Cancel();
+        Opened += (_, _) =>
+        {   // a low screen (a small laptop): the window fits it, and scrolls
+            if (Screens.ScreenFromWindow(this) is not { } screen) return;
+            double room = screen.WorkingArea.Height / screen.Scaling - 40;
+            if (room > 0 && room < Height) { Height = Math.Max(MinHeight, room); Position = new PixelPoint(Position.X, screen.WorkingArea.Y + 4); }
+        };
         Refresh();
     }
 
@@ -105,7 +111,7 @@ public sealed class MainWindow : Window
     public async Task Search()
     {
         if (tool is null || busy) return;
-        busy = true; found.Children.Clear(); searchLine.Text = T("Procurando a TV na rede…", "Looking for the TV on the network…"); Refresh();
+        busy = true; found.Children.Clear(); found.IsVisible = false; searchLine.Text = T("Procurando a TV na rede…", "Looking for the TV on the network…"); Refresh();
         try
         {
             var r = await tool.Run(new[] { "scan", "--json" }, null, closing.Token);
@@ -120,6 +126,7 @@ public sealed class MainWindow : Window
                 var first = tvs.Where(t => ToolResult.Bool(t, "ready")).Append(tvs[0]).First();
                 if (string.IsNullOrWhiteSpace(address.Text)) address.Text = ToolResult.Str(first, "ip");
                 searchLine.Text = tvs.Count == 1 ? Describe(tvs[0]) : T("Encontrei mais de uma TV. Clique na que você quer:", "More than one TV found. Click the one you want:");
+                found.IsVisible = tvs.Count > 1;
                 if (tvs.Count > 1)
                     foreach (var t in tvs)
                     {
@@ -183,7 +190,7 @@ public sealed class MainWindow : Window
         remedy.IsVisible = t.Remedy != Remedy.None; showDetails.IsVisible = !string.IsNullOrWhiteSpace(why); detailText.Text = why;
     }
 
-    void Say(string text, IBrush color) { message.Text = text; message.Foreground = color; message.IsVisible = true; }
+    void Say(string text, IBrush color) { message.Text = text; message.Foreground = color; message.IsVisible = true; Dispatcher.UIThread.Post(() => (remedy.IsVisible ? (Control)remedy : message).BringIntoView(), DispatcherPriority.Background); }
 
     static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
 

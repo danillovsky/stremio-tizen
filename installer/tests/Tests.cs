@@ -74,7 +74,7 @@ static class Tests
     }
     static void Shot(MainWindow w, string dir, string name)
     {
-        Dispatcher.UIThread.RunJobs();
+        for (int i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }   // (the drawing runs a frame behind)
         var frame = w.CaptureRenderedFrame(); Eq(frame is not null, true, "a picture: " + name); frame?.Save(Path.Combine(dir, name + ".png"));
     }
 
