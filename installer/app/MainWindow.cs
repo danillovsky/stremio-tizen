@@ -28,7 +28,7 @@ public sealed class MainWindow : Window
 
     readonly TextBlock appLine = Text("", 14, Soft), computerIp = Text("", 26, White, FontWeight.Bold), searchLine = Text("", 14, Soft), message = Text("", 15, White, FontWeight.Medium), detailText = Text("", 12, Soft);
     readonly WrapPanel found = new() { IsVisible = false, Margin = new Thickness(0, 10, 0, 0) };
-    readonly TextBox address = new() { Watermark = "192.168.0.10", FontSize = 20, Width = 220, Height = 46, MaxLength = 15, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(10) };
+    readonly TextBox address = new() { Watermark = T("IP da TV", "The TV's IP"), FontSize = 20, Width = 220, Height = 46, MaxLength = 15, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(10) };
     readonly Button search, install, remedy, openPage, showDetails;
     readonly ProgressBar bar = new() { Height = 6, Minimum = 0, Maximum = 100, Foreground = Purple, CornerRadius = new CornerRadius(3), IsVisible = false, Margin = new Thickness(0, 14, 0, 0) };
     Remedy offered;
@@ -60,7 +60,7 @@ public sealed class MainWindow : Window
 
         var steps = new StackPanel { Spacing = 7, Children = {
             Line(T("Na TV, abra ", "On the TV, open "), T("Apps", "Apps"), T(" e digite ", " and type "), "12345", T(" no controle.", " on the remote.")),
-            Line(T("Ligue o ", "Turn on "), "Developer mode", T(" e, em Host PC IP, coloque este número:", " and enter this number as Host PC IP:")),
+            Line(T("Ligue o ", "Turn on "), "Developer mode", T(" e, em Host PC IP, coloque este número (é o IP deste computador):", " and enter this number as Host PC IP (it is this computer's IP):")),
             computerIp,
             Line(T("Reinicie a TV: ", "Restart the TV: "), T("segure o botão de ligar", "hold the power button"), T(" até ela apagar e acender de novo.", " until it turns off and on again.")),
             Text(T("Não apareceu nada ao digitar 12345? Entre antes em App Settings (Configurações de apps), dentro de Apps.", "Nothing shows after typing 12345? First open App Settings, inside Apps."), 13, Soft) } };
