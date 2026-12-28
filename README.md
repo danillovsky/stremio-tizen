@@ -41,10 +41,10 @@ Samsung TVs only install apps signed for that TV. [Apps2Samsung](https://github.
 
 **1. Turn on Developer Mode on the TV**
 
-1. Find the IP address of the computer or phone you will use.
-2. On the TV, open **Apps** and type **12345** on the remote or the on-screen number pad.
-3. Turn **Developer mode** on, enter that IP address and confirm.
-4. Restart the TV: hold the power button until it turns off and on again.
+1. Open Apps2Samsung on the computer or phone you will use. It shows the IP address to enter on the TV, and **Fix Developer Mode** on the TV's card guides you if a step is missing.
+2. On the TV, open **Apps** and type **12345** on the remote or the on-screen number pad. On Tizen 10, open **App Settings** inside Apps first.
+3. Turn **Developer mode** on, enter that address in **Host PC IP** and confirm.
+4. Restart the TV: hold the power button until the logo shows. Standby alone does not count.
 
 **2. Install the app**
 
@@ -127,10 +127,10 @@ A TV Samsung só instala apps assinados para ela. O [Apps2Samsung](https://githu
 
 **1. Ligue o Modo de desenvolvedor na TV**
 
-1. Descubra o endereço IP do computador ou celular que você vai usar.
-2. Na TV, abra **Apps** e digite **12345** no controle ou no teclado numérico da tela.
-3. Ligue o **Developer mode**, digite esse IP e confirme.
-4. Reinicie a TV: segure o botão de ligar até ela apagar e acender de novo.
+1. Abra o Apps2Samsung no computador ou celular que você vai usar. Ele mostra o endereço IP para digitar na TV, e o **Fix Developer Mode**, no cartão da TV, orienta se faltar algum passo.
+2. Na TV, abra **Apps** e digite **12345** no controle ou no teclado numérico da tela. No Tizen 10, entre antes em **App Settings**, dentro de Apps.
+3. Ligue o **Developer mode**, digite esse endereço em **Host PC IP** e confirme.
+4. Reinicie a TV: segure o botão de ligar até aparecer o logo. Só deixar em espera não vale.
 
 **2. Instale o app**
 
