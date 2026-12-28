@@ -6,6 +6,9 @@
 #ifndef SB_REMOTE_PAD
 #define SB_REMOTE_PAD 0
 #endif
+#ifndef SB_TV_UX
+#define SB_TV_UX 0
+#endif
 #define HOLD_STREAMS (SB_WINDOWED ? "Right-click for streams" : "Hold for streams")
 #include "screens/detail.h"
 #include "screens/cwmenu.h"
@@ -1476,7 +1479,7 @@ static void enter(const void *pp) {
   slideDir = detailSlide;
   detailSlide = 0;
   if (slideDir)
-    timer_start(&slideT, SB_REMOTE_PAD ? 0.18f : 0.24f);
+    timer_start(&slideT, SB_TV_UX ? 0.18f : 0.24f);
   else
     slideT.on = 0;
   if (pp)
@@ -1488,7 +1491,7 @@ static void enter(const void *pp) {
   D.gen++;
   D.ver++;
   D.openAt = app_now();
-  D.previewable = SB_REMOTE_PAD && !D.p.openStreams && strcmp(D.p.it.type, "tv");
+  D.previewable = SB_TV_UX && !D.p.openStreams && strcmp(D.p.it.type, "tv");
   D.zone = D.previewable ? -1 : 0;
   D.detailsIn.on = 0;
   for (int i = 0; i < 2; i++) {
@@ -1676,7 +1679,7 @@ static void not_aired(const char *vid) {
 static int key_in(int k);
 static int open_neighbor(int dir, int feedback) {
   DetailParams next = {0};
-  int found = SB_REMOTE_PAD ? app_title_neighbor(&D.p.it, dir, &next.it, 1)
+  int found = SB_TV_UX ? app_title_neighbor(&D.p.it, dir, &next.it, 1)
                             : board_neighbor(app_back_top(), dir, &next.it);
   if (!found)
     return 0;
@@ -1730,7 +1733,7 @@ static int key_in(int k) {
   }
   if (D.zone == 0) {
     int b0 = D.btnIdx;
-    if (!SB_REMOTE_PAD && ((k == K_LEFT && b0 == 0) || (k == K_RIGHT && b0 + 1 >= D.nbtn)) &&
+    if (!SB_TV_UX && ((k == K_LEFT && b0 == 0) || (k == K_RIGHT && b0 + 1 >= D.nbtn)) &&
         open_neighbor(k == K_RIGHT ? 1 : -1, 0))
       return 1;
     if (k == K_RIGHT)
@@ -2034,14 +2037,14 @@ static void tick(float dt) {
       if (b->kind == B_PLAY && D.lblA.v > 0)
         lw += (hold_w() - lw) * D.lblA.v;
       float w = f ? BD + lw + 26 : BD;
-      qt_to(&b->x, x, SB_REMOTE_PAD ? 0.12f : 0.18f);
+      qt_to(&b->x, x, SB_TV_UX ? 0.12f : 0.18f);
       qt_tick(&b->x, dt);
       if (f) {
         fx = x;
         fw = w;
       }
       x += w + BG;
-      if (f && now - b->fAt >= (SB_REMOTE_PAD ? 0.025 : 0.06))
+      if (f && now - b->fAt >= (SB_TV_UX ? 0.025 : 0.06))
         tween_to(&b->la, 1, 0.13f, EASE_IN_OUT);
       else if (!f)
         tween_to(&b->la, 0, 0.13f, EASE_IN_OUT); /* the name: after a beat, quicker away */
@@ -2050,7 +2053,7 @@ static void tick(float dt) {
       tween_tick(&b->fb, dt);
     }
     if (fi >= 0)
-      fpill_to(&D.pill, fx, 0, fw, BD, SB_REMOTE_PAD ? 0.12f : 0.17f);
+      fpill_to(&D.pill, fx, 0, fw, BD, SB_TV_UX ? 0.12f : 0.17f);
     else
       fpill_hide(&D.pill);
   }
@@ -2129,7 +2132,7 @@ static void btn_focus(int i, int b) {
     paint();
   }
 }
-#if SB_REMOTE_PAD
+#if SB_TV_UX
 static void preview_focus(int direction, int unused) {
   (void)unused;
   if (direction && detail_preview_on())
@@ -2435,7 +2438,7 @@ static void face_none(float x, float y) {
 }
 static float OUTK; /* Back: how far the page is through leaving (0 while it is the page) */
 static void draw_page(void);
-#if SB_REMOTE_PAD
+#if SB_TV_UX
 static void draw_preview(void) {
   const float inset = 112, gap = 20, y = 76, w = SB_W - 2 * inset, h = SB_H - 168, radius = 26;
   int rtl = app_rtl();
@@ -2515,7 +2518,7 @@ static void draw(void) {
     gfx_opacity_push(0.15f + 0.85f * k);
     gfx_offset_push(slideDir * 140 * (1 - k), 0);
   }
-#if SB_REMOTE_PAD
+#if SB_TV_UX
   if (detail_preview_on())
     draw_preview();
   else

@@ -4,7 +4,7 @@
 #include <string.h>
 
 #define SHEET RGB(0x16, 0x14, 0x1d)
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 void sglass_bake(SGlass *g, float x, float y, float w, float h) {
   g->u0 = clampf(x / SB_W, 0, 1);
   g->u1 = clampf((x + w) / SB_W, 0, 1);
@@ -138,7 +138,7 @@ void sglass_bake(SGlass *g, float x, float y, float w, float h) {
 }
 #endif
 void sglass_free(SGlass *g) {
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
   if (g->t.fbo)
     gfx_target_free(&g->t);
 #endif
@@ -148,7 +148,7 @@ void sglass_tick(SGlass *g, float dt) {
   tween_tick(&g->a, dt);
 }
 void sglass_draw(const SGlass *g, float x, float y, float w, float h, float r) {
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
   gfx_rrect_v(x, y, w, h, r, RGB(35, 32, 45), SHEET);
   if (g->ok) {
     float alpha = 0;

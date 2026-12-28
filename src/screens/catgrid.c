@@ -17,7 +17,7 @@
 #include "core/net.h"
 
 #define COLS 6
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define CATALOG_GRID_DUR 0.18f
 #else
 #define CATALOG_GRID_DUR 0.3f

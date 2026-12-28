@@ -4,7 +4,7 @@
 #include "ui/gfx.h"
 #include "core/anim.h"
 typedef struct {
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
   float u0, v0, u1, v1;
 #else
   GfxTarget t;

@@ -1,3 +1,4 @@
+#if SB_REMOTE_PAD
 /* UIKit handles navigation where the screen exposes focusable controls. Keep the raw touch path for
    timeline scrubbing and for screens that still handle their own keys. */
 #import <UIKit/UIKit.h>
@@ -254,3 +255,4 @@ void tvos_idle_timer(int allowed) {
   app.idleTimerDisabled = !allowed;
   fprintf(stderr, "[video] the TV may sleep: %s\n", allowed ? "yes" : "no (a film plays)");
 }
+#endif

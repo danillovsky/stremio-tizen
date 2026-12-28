@@ -39,11 +39,11 @@ float key_hint(float x, float y, int key, const char *label, uint32_t col,
 #define PKG_KIND SB_PKG_KIND
 #define PKG_KIND_LEN (sizeof PKG_KIND - 1)
 
-#ifdef SB_TVOS_REPO
-#define TVOS_RELEASES "https://github.com/" SB_TVOS_REPO "/releases"
-#define UPD_GH "https://api.github.com/repos/" SB_TVOS_REPO "/releases?per_page=10"
-#define UPDATE_VERSION_KEY "tvosReleaseAvailable"
-#define UPDATE_CHECKED_KEY "tvosReleasesCheckedAt"
+#ifdef SB_FORK_REPO
+#define FORK_RELEASES "https://github.com/" SB_FORK_REPO "/releases"
+#define UPD_GH "https://api.github.com/repos/" SB_FORK_REPO "/releases?per_page=10"
+#define UPDATE_VERSION_KEY SB_FORK_STORE "ReleaseAvailable"
+#define UPDATE_CHECKED_KEY SB_FORK_STORE "ReleasesCheckedAt"
 #else
 #define UPDATE_VERSION_KEY "updVer"
 #define UPDATE_CHECKED_KEY "updAt"
@@ -89,8 +89,8 @@ static void changed(void) {
   U.serial++;
 }
 static int ver_cmp(const char *a, const char *b);
-#ifdef SB_TVOS_REPO
-static int tvos_version_ok(const char *version) {
+#ifdef SB_FORK_REPO
+static int fork_version_ok(const char *version) {
   if (!version)
     return 0;
   if (upd_ver_ok(version))
@@ -125,14 +125,14 @@ static void read_current(void) {
       fclose(f);
     cJSON *j = cJSON_Parse(b);
     cJSON *v = cJSON_GetObjectItemCaseSensitive(j, "version");
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
     cJSON *release = cJSON_GetObjectItemCaseSensitive(j, "releaseVersion");
-    if (cJSON_IsString(release) && tvos_version_ok(release->valuestring))
+    if (cJSON_IsString(release) && fork_version_ok(release->valuestring))
       v = release;
 #endif
     if (cJSON_IsString(v) && v->valuestring) {
       snprintf(U.cur, sizeof U.cur, "%s", v->valuestring);
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
       if (v != release) {
         if (!strcmp(U.cur, "3.2.1"))
           strcpy(U.cur, "1.0");
@@ -146,7 +146,7 @@ static void read_current(void) {
     }
     cJSON_Delete(j);
   }
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
   if (!U.cur[0]) {
     char p[1200];
     snprintf(p, sizeof p, "%s/../VERSION", plat_asset_dir());
@@ -359,7 +359,7 @@ static int auto_on(void) {
 }
 static void on_releases(int st, const unsigned char *body, size_t len, void *ud);
 static int is_hex64(const char *s);
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
 static void on_manifest(int st, const unsigned char *body, size_t len, void *ud) {
   (void)len;
   int manual = (int)(size_t)ud;
@@ -427,9 +427,9 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "draft")) ||
         cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "prerelease")))
       continue;
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
     cJSON *tag = cJSON_GetObjectItemCaseSensitive(r, "tag_name");
-    if (!cJSON_IsString(tag) || tag->valuestring[0] != 'v' || !tvos_version_ok(tag->valuestring + 1))
+    if (!cJSON_IsString(tag) || tag->valuestring[0] != 'v' || !fork_version_ok(tag->valuestring + 1))
       continue;
 #endif
     cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(r, "assets")) {
@@ -440,12 +440,12 @@ static void on_releases(int st, const unsigned char *body, size_t len, void *ud)
       const char *n = nm->valuestring;
       char ver[24];
       int nw = 0;
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
       cJSON *state = cJSON_GetObjectItemCaseSensitive(a, "state");
-      if (strcmp(n, "Stremio-tvOS.ipa") || !cJSON_IsString(state) || strcmp(state->valuestring, "uploaded"))
+      if (strcmp(n, SB_FORK_ASSET) || !cJSON_IsString(state) || strcmp(state->valuestring, "uploaded"))
         continue;
       char expected[160];
-      snprintf(expected, sizeof expected, TVOS_RELEASES "/download/%s/Stremio-tvOS.ipa", tag->valuestring);
+      snprintf(expected, sizeof expected, FORK_RELEASES "/download/%s/" SB_FORK_ASSET, tag->valuestring);
       if (strcmp(du->valuestring, expected))
         continue;
       snprintf(ver, sizeof ver, "%s", tag->valuestring + 1);
@@ -500,7 +500,7 @@ void update_check(int manual) {
   U.msg[0] = 0;
   reached = 0;
   changed();
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
   net_get_timeout(gh ? gh : UPD_GH, 15000, on_releases, (void *)(size_t)manual);
 #else
   const char *mf =
@@ -641,9 +641,9 @@ static void open_ipa(void) {
     open_in_browser("");
 }
 #endif
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 void update_open_releases(void) {
-  app_open_external(TVOS_RELEASES, T("GitHub Releases"));
+  app_open_external(FORK_RELEASES, T("GitHub Releases"));
 }
 #endif
 void update_install(void) {
@@ -658,9 +658,9 @@ void update_install(void) {
 #if SB_UPDATE_HANDOFF /* (iOS: AltStore or SideStore fetch and install the IPA; else the browser downloads it) */
   open_ipa();
   return;
-#elif defined(SB_TVOS_REPO)
+#elif defined(SB_FORK_REPO)
   char page[192];
-  snprintf(page, sizeof page, TVOS_RELEASES "/tag/v%s", U.avail.ver);
+  snprintf(page, sizeof page, FORK_RELEASES "/tag/v%s", U.avail.ver);
   app_open_external(page, T("GitHub Releases"));
   return;
 #elif SB_UPDATE_BY_SIDELOAD

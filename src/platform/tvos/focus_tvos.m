@@ -1,3 +1,4 @@
+#if SB_REMOTE_PAD
 /* The app draws its controls in OpenGL. Clear UIKit views at the same locations let tvOS choose the next
    control and play its focus sound. Control actions and offscreen navigation still belong to the screen. */
 #import <UIKit/UIKit.h>
@@ -228,3 +229,4 @@ void tvos_focus_frame(int enabled) {
               tvos_focus_active());
   }
 }
+#endif

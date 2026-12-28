@@ -9,7 +9,7 @@ enum { UPD_IDLE = 0, UPD_CHECKING, UPD_AVAIL, UPD_NONE, UPD_ERROR, UPD_INSTALLIN
 void update_tick(float dt); /* every frame (the start check, the install's replies, the notice) */
 void update_check(int manual); /* manual: now, with a toast for "latest" / "could not check" */
 void update_install(void);
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 void update_open_releases(void);
 #endif
 const char *update_current(void); /* the running version (appinfo.json) */

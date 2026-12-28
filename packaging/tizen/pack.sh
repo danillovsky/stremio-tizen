@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the Samsung TV preview for Apps2Samsung. OUT defaults to dist/.
+# Build the Samsung TV package (Stremio-Tizen.tpk, for Apps2Samsung). OUT defaults to dist/.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../tools/paths.sh"
 
@@ -9,6 +9,9 @@ DOTNET="${DOTNET:-$(command -v dotnet || echo "$HOME/.dotnet/dotnet")}"
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1   # (the SDK needs no ICU this way)
 V="$(cat "$ROOT/VERSION")"
 [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tizen: invalid VERSION: $V" >&2; exit 1; }
+PUBLIC_V="$(tr -d '[:space:]' < "$P/RELEASE_VERSION")"   # the version people see: the package's, and the GitHub release's
+[[ "$PUBLIC_V" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "tizen: invalid RELEASE_VERSION: $PUBLIC_V" >&2; exit 1; }
+PKG_V="$PUBLIC_V.0"
 command -v "$DOTNET" >/dev/null || { echo "tizen: .NET SDK not found (set DOTNET)" >&2; exit 1; }
 
 ASSET_ID=io.github.betterstremio.origin
@@ -23,19 +26,20 @@ S="$(mktemp -d "$B/package.XXXXXXXX")"
 A="$(mktemp -d "$O/.tizen.XXXXXXXX")"
 trap 'rm -rf "$S" "$A"' EXIT
 mkdir -p "$S"/{hostbin,lib,res/art,shared/res}
-sed "s/@VERSION@/$V/g" "$P/tizen-manifest.xml" > "$S/tizen-manifest.xml"
+sed "s/@VERSION@/$PKG_V/g" "$P/tizen-manifest.xml" > "$S/tizen-manifest.xml"
 PKG="$(sed -n 's/.* package="\([^"]*\)" .*/\1/p' "$S/tizen-manifest.xml")"
 ID="$(sed -n 's/.* appid="\([^"]*\)" .*/\1/p' "$S/tizen-manifest.xml")"
-FILE="${ASSET_ID}_${V}_tizen-beta.tpk"
+FILE=Stremio-Tizen.tpk
 
 cp "$B/libstremioorigin.so" "$S/lib/"
 cp "$B/libstremioorigin.so" "$ENGINE" "$P/silence.wav" "$S/res/"
 cp -R "$ROOT/assets/." "$S/res/art/"
-cp "$ROOT/assets/icon.png" "$S/shared/res/Origin.png"
+cp "$ROOT/docs/tvos/icon.png" "$S/shared/res/Stremio.png"
+cp "$ROOT/docs/tvos/icon.png" "$S/res/art/icon.png"   # the same artwork in About
 mkdir -p "$S/res/licenses"
 cp "$ROOT/LICENSE" "$S/res/licenses/"
 cp -R "$ROOT/third_party/licenses/." "$S/res/licenses/"
-printf '{"id":"%s","version":"%s"}\n' "$ID" "$V" > "$S/res/appinfo.json"
+printf '{"id":"%s","version":"%s","releaseVersion":"%s"}\n' "$ID" "$V" "$PUBLIC_V" > "$S/res/appinfo.json"
 
 cp "$P/"*.cs "$P/StremioOrigin.csproj" "$S/"
 cp -R "$P/start" "$S/"
@@ -49,7 +53,7 @@ for host in A B C D; do
   cp "$S/managed/Host$host/StremioOrigin.Host$host.dll" "$S/hostbin/"
 done
 "$DOTNET" build "$S/StremioOrigin.csproj" -c Release -nologo -v quiet -o "$S/managed/picker/"
-RAW="$S/managed/picker/$PKG-$V.tpk"
+RAW="$S/managed/picker/$PKG-$PKG_V.tpk"
 [ -s "$RAW" ] || { echo "tizen: .NET SDK did not produce $RAW" >&2; exit 1; }
 unzip -p "$RAW" res/libsbengine.so | cmp -s "$ENGINE" - || {
   echo "tizen: the TPK does not contain the built libsbengine.so" >&2

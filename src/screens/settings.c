@@ -432,7 +432,7 @@ static struct {
   Hl hc, ho, hp;
   Tween catsY, optsY, pickY, pkA, pkX, loA;
   double enterAt, optsAt, keysAt;
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
   double pickAt;
 #endif
   int optsDir, keysZone;
@@ -778,7 +778,7 @@ static int about_opts(void) {
 #if SB_UPDATE_HANDOFF
     set_act(s, "__upd", T1("Install version {v}", "v", av),
             update_msg()[0] ? update_msg() : T("Opens it in AltStore or SideStore, or in your browser"));
-#elif defined(SB_TVOS_REPO)
+#elif defined(SB_FORK_REPO)
     set_act(s, "__upd", T1("Version {v} is available", "v", av), T("Scan to open this release on GitHub"));
 #elif SB_UPDATE_BY_SIDELOAD
     set_act(s, "__upd", T1("Version {v} is available", "v", av),
@@ -794,7 +794,7 @@ static int about_opts(void) {
   }
   {
     Setting *s = &supS[n++];
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
     const char *source = T("Checks this project's GitHub releases");
 #else
     const char *source = "";
@@ -810,7 +810,7 @@ static int about_opts(void) {
   set_s(&supS[n++], "updAuto", "Check for updates automatically",
         "When the app starts and every 6 hours. Off: only when you choose Check for updates", OO, 2, "true");
   set_act(&supS[n++], "__logs", "Share logs", "Share the code and describe the issue");
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
   if (welcome_support_url()[0])
     set_act(&supS[n++], "__support", "Support the project",
             "A coffee keeps it going. A star helps others find it"); /* its codes in view (sized as if last) */
@@ -1457,7 +1457,7 @@ static void build(void) {
   };
   ncat = 0;
   for (int i = 0; i < NCAT; i++) {
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
     if (c[i].opts == lookS)
       continue;
 #endif
@@ -2096,7 +2096,7 @@ static void layout(void) {
 
 /* ---- the highlight ---- */
 #define SUBIN 52.0f /* a sub-setting: set in under the one it belongs to */
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define SETTINGS_FOCUS_DUR 0.11f
 #define SETTINGS_SCROLL_DUR 0.14f
 #define SETTINGS_PICK_FADE 0.13f
@@ -2249,7 +2249,7 @@ static void open_pick(void) {
   tween_to(&S.pkA, 1, SETTINGS_PICK_FADE, EASE_CSS_EASE);
   tween_to(&S.pkX, 1, SETTINGS_PICK_SLIDE, EASE_SNAP);
   tween_set(&S.pickY, 0);
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
   S.pickAt = app_now();
 #endif
   memset(&S.hp, 0, sizeof S.hp);
@@ -2396,7 +2396,7 @@ static int key(int k) {
       wnBtn = 0;
     else {
       if (k == K_OK)
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
         update_open_releases();
 #else
         welcome_show_whatsnew();
@@ -3006,7 +3006,7 @@ static void wn_focus(int a, int b) {
 static void wn_act(int a, int b) {
   (void)a;
   (void)b;
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
   update_open_releases();
 #else
   welcome_show_whatsnew();
@@ -3032,8 +3032,8 @@ static void preview_about(float x, float y, float w) {
                                          : T("Check for updates");
   float sh = 16 + text_line_height(26), bh = text_line_height(46) + 4 + text_line_height(28) + 14 + sh, hd = about_hd(),
         ty = y + 28 + hd / 2 - bh / 2, tx = rtl ? ix - 30 : ix + AB_ICO + 30;
-#ifdef SB_TVOS_REPO
-  text_draw(T("Stremio for Apple TV"), tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
+#ifdef SB_FORK_REPO
+  text_draw(T(SB_FORK_NAME), tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
 #else
   text_draw("Stremio", tx, ty, 46, 800, WHITE_A(255), -0.8f, 0, al);
 #endif
@@ -3046,7 +3046,7 @@ static void preview_about(float x, float y, float w) {
   text_draw(stt, sx + 20, ty + sh / 2 - text_line_height(26) / 2.0f, 26, 700, av ? ACC_FG : WHITE_A(230), 0, 0,
             ALIGN_LEFT);
   {
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
     const char *wl = T("GitHub Releases");
 #else
     const char *wl = T("What\xe2\x80\x99s new");
@@ -3803,14 +3803,14 @@ static void draw(void) {
     gfx_clip_push(clx, listY, CLW, listH);
     gfx_offset_push(0, listY + S.pickY.v);
     hl_draw(&S.hp, clx, CLW, 0);
-#ifndef SB_TVOS_REPO
+#ifndef SB_FORK_REPO
     float pt = since(S.pickAt);
 #endif
     for (int j = 0; j < o->nopts; j++) {
       float y = j * 72.0f;
       if (y + 68 < -S.pickY.v - 10 || y > -S.pickY.v + listH + 10)
         continue;
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
       float e = 1; /* the panel introduces the whole set of choices together */
 #else
       float d = pt - stag(j + 2), e = d < SETTINGS_PICK_SLIDE ? ease_apply(EASE_SNAP, d / SETTINGS_PICK_SLIDE) : 1;

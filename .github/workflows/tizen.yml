@@ -1,0 +1,67 @@
+# The Samsung TV package (Stremio-Tizen.tpk), built on GitHub's runner: nothing to install on a computer.
+# The file is in the run's artifacts; a release is made from it by hand. No secrets: the package has no Nuvio keys.
+name: Tizen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "assets/**"
+      - "third_party/**"
+      - "tools/**"
+      - "packaging/tizen/**"
+      - "docs/tvos/icon.png"
+      - "VERSION"
+      - ".github/workflows/tizen.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tizen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host choice and error screen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet run --project packaging/tizen/tests/HostPickTests.csproj
+
+  tpk:
+    name: TPK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ENGINE_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: "8.0.x"
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends cmake ninja-build pkg-config unzip
+      - name: Zig, the ARM sysroot, SDL and zlib sources
+        run: bash tools/ci/setup.sh zig webos-sdk tizen
+      - name: TPK (with its P2P engine)
+        run: BUILD_ROOT="$RUNNER_TEMP/obuild" OUT="$RUNNER_TEMP/dist" bash packaging/tizen/pack.sh
+      - name: What is in it
+        run: |
+          cd "$RUNNER_TEMP/dist" && sha256sum -c Stremio-Tizen.tpk.sha256
+          unzip -l Stremio-Tizen.tpk | grep -E 'Host[ABCD]\.dll|libstremioorigin\.so|libsbengine\.so|tizen-manifest\.xml|Stremio\.png|signature'
+          for h in A B C D; do unzip -l Stremio-Tizen.tpk | grep -q "StremioOrigin.Host$h.dll" || { echo "::error::no host $h"; exit 1; }; done
+          unzip -p Stremio-Tizen.tpk res/libstremioorigin.so > /tmp/app.so
+          python3 "$GITHUB_WORKSPACE/packaging/tizen/check-elf.py" /tmp/app.so
+          unzip -p Stremio-Tizen.tpk res/appinfo.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Stremio-Tizen
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error

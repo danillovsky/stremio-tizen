@@ -1520,8 +1520,8 @@ int main(int argc, char **argv) {
       }
       lastDraw = SDL_GetTicks();
     }
-#if SB_REMOTE_PAD
-    /* this build (an Apple TV HD's A8): at rest, half the frames. Nothing pressed for 2.5 s, nothing moving for 0.5 s,
+#if SB_TV_UX
+    /* this build (an Apple TV HD's A8, a Samsung TV): at rest, half the frames. Nothing pressed for 2.5 s, nothing moving for 0.5 s,
        no picture coming, no preview and no film playing: a frame every 33 ms (timed motion, a breathing hint, the
        saver's drift, keeps its speed at 30 a second); the next key or move brings 60 back at once */
     else if (!script && !shot) {

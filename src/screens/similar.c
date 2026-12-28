@@ -23,7 +23,7 @@
 #include <time.h>
 
 #define COLS 6
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define SIMILAR_GRID_DUR 0.18f
 #else
 #define SIMILAR_GRID_DUR 0.3f

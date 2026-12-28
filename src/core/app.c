@@ -122,7 +122,7 @@ static struct {
 static Timer1 xmvT;
 static Scr xoutScr;
 static Timer1 xoutT; /* the page left by Back, leaving over the next one (its own exit) */
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define NAV_PAGE_DUR 0.21f
 #define NAV_TAB_DUR 0.24f
 #define NAV_ZOOM_DUR 0.21f
@@ -989,7 +989,7 @@ static void topnav_aim(int index) {
   topNav.idx = index;
   topnav_paint();
   topNav.want = index;
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
   topNav.swAt = NOW + 0.09;
 #else
   topNav.swAt = NOW + 0.15;
@@ -2961,7 +2961,7 @@ static void page_draw(void) {
     skip = getenv("SB_SKIP"); /* development: SB_SKIP=bg,bar,screen,amb leaves parts out, to time what each costs */
   int ph = form_touch() && phone_owns(SCR); /* a phone's own page: no TV backdrop, glows or top bar */
   int preview = 0;
-#if SB_REMOTE_PAD
+#if SB_TV_UX
   preview = SCR == SCR_DETAIL && detail_preview_on();
 #endif
   if (!ph && !preview) {

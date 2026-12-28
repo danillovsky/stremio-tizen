@@ -34,7 +34,7 @@
 #include "core/bgtrailer.h"
 #include "core/anime_page.h"
 #include "core/anime_taste.h"
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define BOARD_TAB_DUR 0.26f
 #define BOARD_ROW_DUR 0.18f
 #define BOARD_ROW_DELAY 0.02f
@@ -49,6 +49,9 @@
 
 #ifndef SB_REMOTE_PAD
 #define SB_REMOTE_PAD 0
+#endif
+#ifndef SB_TV_UX
+#define SB_TV_UX 0 /* target.h: 1 where the TV has this build's screens, whatever its remote */
 #endif
 
 #define MAXROWS 64 /* (a catalog answer packs its row in 6 bits: 64 is the most) */
@@ -531,7 +534,7 @@ static void row_set_def(Row *r, const CatalogDef *def) {
 static void slide_row_k(Row *r, int force) {
   float off = r->col > 0 ? r->col * step_of(r) : 0;
   if (force || !app_ptr_hold()) {
-    float duration = SB_REMOTE_PAD ? 0.21f : 0.34f;
+    float duration = SB_TV_UX ? 0.21f : 0.34f;
     tween_to(&r->off, off, duration, EASE_GLIDE);
     tween_to(&r->pos, r->col > 0 ? (float)r->col : 0, duration, EASE_GLIDE);
   }
@@ -4262,7 +4265,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
     float hp = app_hold_progress();
     unsigned long long lk = lift_key(r, r->col);
     lift_begin_z(lk, 1, hp, ox, cy, ow, ch, CARD_R,
-                 (SB_REMOTE_PAD && r->isCw ? 0.15f : 0.06f) * (1 - ek));
+                 (SB_TV_UX && r->isCw ? 0.15f : 0.06f) * (1 - ek));
     if (ex > 0)
       gfx_rrect(ox, cy, ow, ch, CARD_R, PAGE2);
     float sd = L.slot ? (r->col - r->pos.v) : 0; /* the slot: the title before, under the new one fading in */
@@ -4288,7 +4291,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
       gfx_opacity_pop();
     if (hp > 0)
       hold_trace_draw(x, cy, cw, ch, CARD_R, ease_apply(EASE_IN_OUT, hp));
-    if ((SB_REMOTE_PAD && r->isCw && ek < 0.999f) || card_is_channel(&r->items.items[r->col]))
+    if ((SB_TV_UX && r->isCw && ek < 0.999f) || card_is_channel(&r->items.items[r->col]))
       lift_ring(lk, ox, cy, ow, ch, CARD_R);
     lift_end(lk, ox, cy, ow, ch, CARD_R);
     if (b->cine && ek > 0.001f)
@@ -4302,7 +4305,7 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
           cine_card_art(&r->items.items[r->col], ox, cy, ow, ch, va, rtl); /* the logo over the trailer, as Netflix's
                                                                                 (the hole had wiped it) */
       }
-      float edge = SB_REMOTE_PAD && r->isCw ? 1 : va;
+      float edge = SB_TV_UX && r->isCw ? 1 : va;
       if (edge > 0.001f)
         gfx_ring(ox, cy, ow, ch, CARD_R, 3, WHITE_A((int)(235 * edge)));
     } /* the video shows through, under the card's own edge */

@@ -34,7 +34,7 @@
 #define TOP_Y 132.0f
 #define RIGHT_X (72.0f + 620)
 #define GRID_W (SB_W - 72 - RIGHT_X)
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define SEARCH_ENTER_DUR 0.22f
 #define SEARCH_RESULTS_DUR 0.17f
 #else

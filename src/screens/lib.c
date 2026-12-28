@@ -37,7 +37,7 @@
 #define RAIL_X 48.0f
 #define RAIL_Y 212.0f
 #define PILL_H 60.0f /* as the top bar's */
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define LIB_FOCUS_DUR 0.14f
 #define LIB_SCROLL_DUR 0.19f
 #define LIB_CARD_DUR 0.17f

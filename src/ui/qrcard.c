@@ -20,7 +20,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
-#ifdef SB_TVOS_REPO
+#ifdef SB_FORK_REPO
 #define QR_ENTER_DUR 0.16f
 #define QR_EXIT_DUR 0.14f
 #else

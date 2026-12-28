@@ -1,7 +1,7 @@
 /* Interface sounds: short soft taps as you move around (Settings > Audio > Interface sounds). */
 #ifndef SB_SOUND_H
 #define SB_SOUND_H
-#if SB_REMOTE_PAD
+#if SB_TV_UX
 #define UI_SOUND_DEFAULT "true"
 #else
 #define UI_SOUND_DEFAULT "false"
