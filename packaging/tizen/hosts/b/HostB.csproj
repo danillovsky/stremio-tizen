@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Include="../HostNui.cs" />
     <Compile Include="../../start/StartCode.cs" />
+    <Compile Include="../../start/AppLog.cs" />
     <Compile Include="../../start/Qr.cs" />
     <Compile Include="../../start/FailLayout.cs" />
     <PackageReference Include="Tizen.NET" Version="10.0.0.17508"><ExcludeAssets>Runtime</ExcludeAssets></PackageReference>

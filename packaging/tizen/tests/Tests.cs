@@ -119,6 +119,27 @@ static class Tests
           Eq(StartCode.BlankBefore(ok) == null ? 1 : 0, 1, "a good start before: nothing");
           var ls = StremioOrigin.Start.FailLayout.Lines("A4-30", "t", "TV", null, prev, "Press OK to start"); Eq(ls[ls.Count - 1].Key, "Press OK to start", "its own last line"); }
 
+        // the start before that ended by itself: shown only with a reason to think it failed
+        { Func<string[], bool, bool> lost = (mid, crash) => { var t = new List<string> { "picker tizen 6.0", "pick B", "start B X" }; t.AddRange(mid); t.AddRange(new[] { "picker tizen 6.0", "pick B", "start B X" }); return StartCode.LostBefore(t, crash) != null; };
+          Eq(lost(new[] { "library system", "gl 1920x1080" }, false), true, "ended before its first picture");
+          Eq(lost(new[] { "gl 1", "frame f", "steady s", "player prepare" }, true), true, "a crash in its log");
+          Eq(lost(new[] { "gl 1", "frame f", "lowmem HardWarning" }, false), true, "the TV had warned about memory");
+          Eq(lost(new[] { "gl 1", "frame f", "steady s" }, false), false, "most likely the TV switched off");
+          Eq(lost(new[] { "gl 1", "frame f", "lowmem HardWarning", "back" }, false), false, "ended behind another app");
+          Eq(lost(new[] { "gl 1", "frame f", "back", "front" }, true), true, "back in front, then a crash");
+          Eq(lost(new[] { "gl 1", "frame f", "exit 0" }, true), false, "it closed itself");
+          Eq(lost(new[] { "gl 1", "closed by the TV" }, false), false, "the TV closed it");
+          Eq(StartCode.LostBefore(new List<string> { "picker tizen 6.0", "pick B" }, true) == null, true, "no start before"); }
+
+        // the log's lines on that screen: no address past its host, the crash first
+        { Eq(StremioOrigin.Start.AppLog.Short("2026-12-28T16:32:05.724Z [net] https://a.example/key123/x?t=9 slow"), "16:32:05 [net] https://a.example slow", "an address keeps its host only");
+          var log = new List<string> { "one", "[crash] signal 11", "[crash] version 1", "[crash] end" };
+          Eq(StremioOrigin.Start.AppLog.EndsInCrash(log), true, "a crash at the end");
+          Eq(StremioOrigin.Start.AppLog.Explain(log, 2)[0], "[crash] signal 11", "the crash's own lines");
+          log.Add("[start] again"); Eq(StremioOrigin.Start.AppLog.EndsInCrash(log), false, "an older crash does not count");
+          Eq(StremioOrigin.Start.AppLog.Explain(log, 1)[0], "[start] again", "else the last lines");
+          Eq(StremioOrigin.Start.AppLog.LastLines("/no/such/folder").Count, 0, "no log yet"); }
+
         Console.WriteLine((failed == 0 ? "PASS " : "FAILED ") + (run - failed) + " of " + run);
         return failed == 0 ? 0 : 1;
     }

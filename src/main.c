@@ -1908,6 +1908,9 @@ int main(int argc, char **argv) {
 #if SB_APPLE_MEM_WARNING
       warning = plat_mem_warning_take();
 #endif
+#if SB_TPK
+      warning = sbh_low_memory_take();
+#endif
       if (warning || SDL_GetTicks() - gAt >= 2000) {
         gAt = SDL_GetTicks();
         int rss, swp;
@@ -1924,6 +1927,14 @@ int main(int argc, char **argv) {
           lvl = 1;
         if (warning || (fr >= 0 && fr < 35))
           lvl = 2; /* (a 641 MB TV runs with 70-120 MB free on its own: only real shortage counts) */
+#if SB_TPK
+        if (tot >= 1000 && fr >= 0) { /* a TV with more memory also runs short sooner: a share of it, not a fixed size */
+          if (fr < tot / 10 && lvl < 1)
+            lvl = 1;
+          if (fr < tot / 18)
+            lvl = 2;
+        }
+#endif
         int film = player_open() && !player_page_under();
         if (lvl >= 2) {
           img_release_unused(4);

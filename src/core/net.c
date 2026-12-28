@@ -322,6 +322,10 @@ static void share_make(void) {
   f_share_setopt(share, CURLSHOPT_LOCKFUNC, share_lock);
   f_share_setopt(share, CURLSHOPT_UNLOCKFUNC, share_unlock);
   f_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
+#if SB_TPK
+  if (sbh_newer()) /* Tizen 6 and later: the TV's own libcurl; TLS sessions stay with the thread that made them */
+    return;
+#endif
   f_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
 }
 static int nReq, nConn, nShake, nDns;

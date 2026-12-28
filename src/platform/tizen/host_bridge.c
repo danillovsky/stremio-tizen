@@ -29,6 +29,7 @@
 #include <fcntl.h>
 #include <locale.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +149,17 @@ static void app_wait_turn(int giveBack) {
 #ifdef SB_TPK_NETLOG
 int tpk_dev_screen_w(void) { return B.w; } int tpk_dev_screen_h(void) { return B.h; } /* (development tools: the surface's size for a screenshot) */
 #endif
+/* The app reads and writes numbers with a point. A library of the TV can switch the process to the TV's language later on
+   (Portuguese, German and others write a comma), and every such number would then be read wrong. */
+static void keep_decimal_point(void) {
+  const struct lconv *l = localeconv();
+  if (l && l->decimal_point && l->decimal_point[0] == ',') {
+    setlocale(LC_NUMERIC, "C");
+    fprintf(stderr, "[locale] the TV switched to a decimal comma: set back\n");
+  }
+}
 void sbh_present(void) {
+  keep_decimal_point();
 #ifdef SB_TPK_NETLOG
   { extern void tpk_devnet_frame(void); tpk_devnet_frame(); }
 #endif
@@ -346,6 +357,20 @@ SBH_API void sb_host_window(void *native) { B.window = native; }
 /* the host's window lost the keyboard's focus (it stays visible, playback goes on): keys held are forgotten, as their
    keyups go elsewhere */
 SBH_API void sb_host_keys_reset(void) { memset(arrowDown, 0, sizeof arrowDown); }
+/* what the hosts for Tizen 6 and later tell the app: which kind of TV this is (before sb_host_init), that a player of
+   their own is open, and that the TV warned about its memory */
+static atomic_int newerTv, lowMemory, hostPlayer;
+static _Atomic double hostPlayerAt;
+SBH_API void sb_host_newer(void) { atomic_store(&newerTv, 1); }
+SBH_API void sb_host_player(int open) {
+  atomic_store(&hostPlayerAt, now_s());
+  atomic_store(&hostPlayer, open != 0);
+}
+SBH_API void sb_host_low_memory(void) { atomic_store(&lowMemory, 1); }
+int sbh_newer(void) { return atomic_load(&newerTv); }
+int sbh_low_memory_take(void) { return atomic_exchange(&lowMemory, 0); }
+/* never held for more than 8 s: a host whose player hangs must not keep the film from starting */
+int sbh_other_player(void) { return atomic_load(&hostPlayer) && now_s() - atomic_load(&hostPlayerAt) < 8; }
 /* (asked by host D before its silent clip: a second player beside the app's is never opened) */
 SBH_API int sb_host_playing(void) { return B.begun && !B.ended && video_state() != VID_IDLE ? 1 : 0; }
 SBH_API const char *sb_host_error(void) { return B.err; }

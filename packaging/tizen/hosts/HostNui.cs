@@ -53,7 +53,7 @@ namespace StremioOrigin.Host
     // fail reasons of these hosts (the picker uses 01-09; see StartCode)
     static class Why
     {
-        public const int NoLibrary = 10, LibraryLoad = 11, MissingExport = 12, InitFailed = 13, NoSurface = 14, HostError = 19;
+        public const int NoLibrary = 10, LibraryLoad = 11, MissingExport = 12, InitFailed = 13, NoSurface = 14, EndedEarly = 15, HostError = 19;
     }
 
     // The app's library: found beside the package's own files, opened with the system's loader, its calls by name.
@@ -68,10 +68,12 @@ namespace StremioOrigin.Host
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void ConfigFn(int waitMs);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int PlayingFn();
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void KeysResetFn();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SignalFn();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void PlayerFn(int open);
 
         public static InitFn Init; public static FrameFn Frame; public static KeyFn Key; public static LifeFn Life;
         public static WindowFn Window; public static ErrorFn Error; public static ConfigFn Config; public static PlayingFn Playing;
-        public static KeysResetFn KeysReset;
+        public static KeysResetFn KeysReset; public static SignalFn Newer, LowMemory; public static PlayerFn HostPlayer;
 
         [DllImport("libdl.so.2")] static extern IntPtr dlopen(string path, int flags);
         [DllImport("libdl.so.2")] static extern IntPtr dlsym(IntPtr handle, string name);
@@ -111,6 +113,8 @@ namespace StremioOrigin.Host
             Life = Get<LifeFn>(h, "sb_host_life", ref optional); Window = Get<WindowFn>(h, "sb_host_window", ref optional);
             Config = Get<ConfigFn>(h, "sb_host_config", ref optional); Playing = Get<PlayingFn>(h, "sb_host_playing", ref optional);
             KeysReset = Get<KeysResetFn>(h, "sb_host_keys_reset", ref optional);
+            Newer = Get<SignalFn>(h, "sb_host_newer", ref optional); LowMemory = Get<SignalFn>(h, "sb_host_low_memory", ref optional);
+            HostPlayer = Get<PlayerFn>(h, "sb_host_player", ref optional);
             if (miss != null) { reason = Why.MissingExport; return miss; }
             return null;
         }
@@ -166,6 +170,7 @@ namespace StremioOrigin.Host
     {
         [DllImport("libecore_wl2.so.1")] static extern IntPtr ecore_wl2_window_find(uint id);
         [DllImport("libecore_wl2.so.1")] static extern byte ecore_wl2_window_keygrab_set(IntPtr win, string key, int mod, int notMod, int priority, int mode);
+        [DllImport("libecore_wl2.so.1")] static extern void ecore_wl2_window_alpha_set(IntPtr win, byte alpha);
         [DllImport("libEGL.so.1")] static extern IntPtr eglGetCurrentDisplay();
         [DllImport("libEGL.so.1")] static extern uint eglSwapInterval(IntPtr display, int interval);
         const int KeygrabTopmost = 2;
@@ -210,7 +215,7 @@ namespace StremioOrigin.Host
             main.BackgroundColor = Build.MainTransparent ? Color.Transparent : Color.Black;
             if (Build.MainOpaqueState) { try { main.SetOpaqueState(true); } catch { } }
             main.KeyEvent += (o, e) => OnKey(e.Key);
-            try { main.VisibilityChanged += (o, e) => { mainVisible = e.Visibility; if (!e.Visibility) ToBack(); }; } catch { }
+            try { main.VisibilityChanged += (o, e) => { bool back = !mainVisible && e.Visibility; mainVisible = e.Visibility; if (!e.Visibility) ToBack(); else if (back) ToFront(); }; } catch { }
             try { main.FocusChanged += (o, e) => { if (!e.FocusGained) KeysLost(); }; } catch { }
 
             // the start before ran 10 s and showed no picture (a black screen): its code first, then this start on a key
@@ -219,20 +224,42 @@ namespace StremioOrigin.Host
             if (before != null)
             {
                 Trace.Mark("note", "the start before showed no picture: its code shown");
+                if (ShowNotice(before, StremioOrigin.Start.StartCode.NoPicture, "The last start showed no picture", null)) return;   // (a key goes on with StartRest)
+            }
+            else
+            {
+                // the start before ended by itself in front of the viewer: what is known about it, then this start on a key
+                List<string> lost = null, log = null;
                 try
                 {
-                    var su = StremioOrigin.Start.StartCode.Summarise(before);
-                    string code = StremioOrigin.Start.StartCode.Format(su.Host, su.Stage, StremioOrigin.Start.StartCode.NoPicture);
-                    var lines = StremioOrigin.Start.FailLayout.Lines(code, "The last start showed no picture", "TV " + model + " / Tizen " + tizen, null, before, "Press OK to start");
-                    string file = Path.Combine(dataDir, "start-screen.png");
-                    File.WriteAllBytes(file, StremioOrigin.Start.FailLayout.Make(lines, Build.W, Build.H, StremioOrigin.Start.FailLayout.Report(code, lines)).Png());
-                    notice = new ImageView(file) { Size2D = new Size2D(Build.W, Build.H), Position2D = new Position2D(0, 0) };
-                    main.BackgroundColor = Color.Black; main.GetDefaultLayer().Add(notice);
-                    return;   // (a key goes on with StartRest)
+                    log = StremioOrigin.Start.AppLog.LastLines(dataDir);
+                    lost = StremioOrigin.Start.StartCode.LostBefore(Trace.All(), StremioOrigin.Start.AppLog.EndsInCrash(log));
                 }
-                catch { notice = null; }
+                catch { }
+                if (lost != null)
+                {
+                    Trace.Mark("note", "the start before closed by itself: its code shown");
+                    if (ShowNotice(lost, StremioOrigin.Start.StartCode.ClosedByItself, "The last start closed by itself", StremioOrigin.Start.AppLog.Explain(log, 8))) return;
+                }
             }
             StartRest(dir);
+        }
+
+        // the screen about the start before; false when it could not be drawn
+        bool ShowNotice(List<string> stages, int reason, string title, List<string> details)
+        {
+            try
+            {
+                var su = StremioOrigin.Start.StartCode.Summarise(stages);
+                string code = StremioOrigin.Start.StartCode.Format(su.Host, su.Stage, reason);
+                var lines = StremioOrigin.Start.FailLayout.Lines(code, title, "TV " + model + " / Tizen " + tizen, details, stages, "Press OK to start");
+                string file = Path.Combine(dataDir, "start-screen.png");
+                File.WriteAllBytes(file, StremioOrigin.Start.FailLayout.Make(lines, Build.W, Build.H, StremioOrigin.Start.FailLayout.Report(code, lines)).Png());
+                notice = new ImageView(file) { Size2D = new Size2D(Build.W, Build.H), Position2D = new Position2D(0, 0) };
+                main.BackgroundColor = Color.Black; main.GetDefaultLayer().Add(notice);
+                return true;
+            }
+            catch { notice = null; return false; }
         }
 
         ImageView notice;   // the start before showed no picture: its code is up, a key starts this one
@@ -251,6 +278,7 @@ namespace StremioOrigin.Host
 
             int w = Build.W, h = Build.H;
             try { Size2D s = main.WindowSize; if (s != null && s.Width >= 640 && s.Height >= 360) { w = s.Width; h = s.Height; } } catch { }
+            try { if (Lib.Newer != null) Lib.Newer(); } catch { }
             if (Lib.Init(Path.Combine(dir.Resource, "art"), dir.Data, w, h) != 0)
             { IntPtr e = Lib.Error(); Fail(Why.InitFailed, (e == IntPtr.Zero ? null : Marshal.PtrToStringAnsi(e)) ?? "sb_host_init said no"); return; }
             if (Build.FrameWaitMs > 0 && Lib.Config != null) { try { Lib.Config(Build.FrameWaitMs); } catch { } }
@@ -304,8 +332,34 @@ namespace StremioOrigin.Host
             try { surface.FocusChanged += (o, e) => { if (!e.FocusGained) KeysLost(); }; } catch { }
 #endif
             surface.Show();
+            PictureUnderSurface();
 #endif
         }
+
+#if !HOST_D
+        // On Tizen 6.0 and 6.5 the film belongs under the window the app draws in. Under the main window, the see-through
+        // part of the drawing window let the TV's own screen show instead of the film. That window is also marked as
+        // covering the screen, so the TV does not blend what is behind it.
+        void PictureUnderSurface()
+        {
+            try
+            {
+                uint mainId = (uint)main.GetNativeId(), found = 0;
+                IntPtr drawing = IntPtr.Zero;
+                for (uint id = 0; id < 256; id++)
+                {
+                    if (id == mainId) continue;
+                    IntPtr native = ecore_wl2_window_find(id);
+                    if (native != IntPtr.Zero) { drawing = native; found = id; }   // (the last made is the drawing one)
+                }
+                if (drawing == IntPtr.Zero || Lib.Window == null) { Trace.Mark("note", "film under the main window: no other found"); return; }
+                ecore_wl2_window_alpha_set(drawing, 0);
+                Lib.Window(drawing);
+                Trace.Mark("note", "film under the drawing window " + found);
+            }
+            catch (Exception e) { Trace.Mark("note", "film under the main window: " + e.GetType().Name); }
+        }
+#endif
 
         // ---- the surface's own callbacks (its drawing thread: the main one on HOST_B, a render thread otherwise) ----
         void GlInit()
@@ -335,7 +389,14 @@ namespace StremioOrigin.Host
         // ---- the main thread ----
         void Housekeeping()
         {
-            if (appEnded && !leaving) { Leave(); return; }
+            if (appEnded && !leaving && !failed)
+            {
+                bool drew = false;
+                foreach (string l in Trace.ThisStart()) if (l.StartsWith("frame")) { drew = true; break; }
+                if (drew) Leave();
+                else Fail(Why.EndedEarly, "the app ended before its first picture");
+                return;
+            }
 #if HOST_D
             try { SilentClip(); } catch (Exception e) { clipStep = 9; Trace.Mark("note", "silent clip failed: " + e.GetType().Name + " " + e.Message); }
 #endif
@@ -405,6 +466,7 @@ namespace StremioOrigin.Host
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         void ClipOpen(string file)
         {
+            HostPlayer(true);
             var p = new Tizen.Multimedia.Player(); clipPlayer = p;
             p.PlaybackCompleted += (o, e) => { clipEnded = true; };
             p.SetSource(new Tizen.Multimedia.MediaUriSource(file));
@@ -418,11 +480,12 @@ namespace StremioOrigin.Host
         void ClipCloseNow()
         {
             var p = (Tizen.Multimedia.Player)clipPlayer; clipPlayer = null;
-            if (p == null) return;
-            try { p.Stop(); } catch { }
-            try { p.Unprepare(); } catch { }
-            try { p.Dispose(); } catch { }
+            if (p == null) { HostPlayer(false); return; }
+            // closing can hang on these TVs: never on the main thread, and Dispose stops it by itself
+            System.Threading.Tasks.Task.Run(() => { try { p.Dispose(); } catch { } HostPlayer(false); });
         }
+        // the app's own player waits while this one is open
+        static void HostPlayer(bool open) { try { if (Lib.HostPlayer != null) Lib.HostPlayer(open ? 1 : 0); } catch { } }
         void ClipClose()
         {
             try { ClipCloseNow(); } catch { }
@@ -456,8 +519,18 @@ namespace StremioOrigin.Host
 
         // (a window of ours hidden: the app is told at once, some sets hide the window without a pause)
         void ToBack() { try { if (running && Lib.Life != null) Lib.Life(0); } catch { } }
+        void ToFront() { try { if (running && Lib.Life != null) Lib.Life(1); } catch { } }
         // (a window of ours lost the keyboard while still shown: keys held are forgotten, their keyups go elsewhere)
         void KeysLost() { try { if (running && Lib.KeysReset != null) Lib.KeysReset(); } catch { } }
+
+        // the TV is short of memory: the app lets go of the pictures it can load again
+        bool lowNoted;
+        protected override void OnLowMemory(Tizen.Applications.LowMemoryEventArgs e)
+        {
+            try { base.OnLowMemory(e); } catch { }
+            if (!lowNoted) { lowNoted = true; Trace.Mark("lowmem", e.LowMemoryStatus.ToString()); }
+            try { if (running && Lib.LowMemory != null) Lib.LowMemory(); } catch { }
+        }
 
         // The TV's menu opens and reopens an app with an app control, on some sets without a resume: our windows are
         // brought back then, the main one first when it was hidden (the player's picture is under it), the drawing
@@ -492,7 +565,7 @@ namespace StremioOrigin.Host
 #endif
         }
 
-        protected override void OnTerminate() { running = false; ForceEndLater(); base.OnTerminate(); }
+        protected override void OnTerminate() { if (!leaving) Trace.Mark("closed", "by the TV"); running = false; ForceEndLater(); base.OnTerminate(); }
 
         void Leave()
         {

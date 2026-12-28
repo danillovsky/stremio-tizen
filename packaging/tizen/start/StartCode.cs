@@ -19,6 +19,31 @@ namespace StremioOrigin.Start
         public const int PickerError = 9;         // anything else in the picker
         public const int NoPicture = 30;          // the start before ran 10 s without a first picture (a "blank" line, no "frame")
 
+        public const int ClosedByItself = 31;     // the start before ended while in front, without closing itself
+
+        // The start before this one, when it ended in front of the viewer without a word (no exit, no error screen, not
+        // closed by the TV) and there is a reason to think it failed: it never drew, the TV had warned about its memory,
+        // or its log holds a crash. Without one of these it was most likely the TV being switched off: null.
+        public static List<string> LostBefore(IList<string> stages, bool crashInLog)
+        {
+            var starts = Starts(stages);
+            if (starts.Count < 2) return null;
+            var prev = starts[starts.Count - 2];
+            bool inFront = true, drew = false, lowMemory = false;
+            foreach (string line in prev)
+            {
+                switch (line.Split(' ')[0])
+                {
+                    case "exit": case "fail": case "blank": case "closed": return null;
+                    case "back": inFront = false; break;
+                    case "front": inFront = true; break;
+                    case "frame": drew = true; break;
+                    case "lowmem": lowMemory = true; break;
+                }
+            }
+            return inFront && (!drew || lowMemory || crashInLog) ? prev : null;
+        }
+
         // The start before this one, when it ran 10 s without its first picture and showed nothing of its own (no fail
         // screen, no exit): its stages, else null. The current start is the last in the trace.
         public static List<string> BlankBefore(IList<string> stages)

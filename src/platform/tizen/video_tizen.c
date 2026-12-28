@@ -207,7 +207,12 @@ static void *q_run(void *a) { (void)a;
           if (P.get_streaming_download_progress && TC("get_streaming_download_progress", P.get_streaming_download_progress(ph, &b0, &b1)) != 0) b1 = -1;
           pthread_mutex_lock(&pmu); if (ok) pub.posMs = ms; else if (pub.gen != pg) pub.posMs = -1; pub.pstate = s; pub.buf = b1; pub.gen = pg; pub.at = now_s(); pthread_mutex_unlock(&pmu);
           alt_update(ph, pg, s, ok ? ms : -1, st == VID_PLAYING); } break; /* (the stream's position, state and download, every 0.25 s) */
-      case Q_DROP: { alt_primary_dropped(h); int s = 0; if (P.get_state) TC("get_state", P.get_state(h, &s));
+      case Q_DROP: { alt_primary_dropped(h);
+        if (sbh_newer()) { /* Tizen 6 and later: stop and unprepare can hang there; destroy does both by itself */
+          if (P.destroy) TC("destroy", P.destroy(h));
+          break;
+        }
+        int s = 0; if (P.get_state) TC("get_state", P.get_state(h, &s));
         if (P.stop && (s == PS_PLAYING || s == PS_PAUSED)) TC("stop", P.stop(h));
         if (s >= PS_READY && P.unprepare) TC("unprepare", P.unprepare(h));
         if (P.destroy) TC("destroy", P.destroy(h)); break; }
@@ -322,7 +327,7 @@ static void open_url(const char *u, int startMs) {
     start_player(u, startMs);
 }
 static void start_player(const char *u, int startMs) {
-  drop(); if (!q_idle()) { snprintf(deferUrl, sizeof deferUrl, "%s", u); deferMs = startMs; deferOn = 1; st = VID_LOADING; err[0] = 0; posSec = startMs > 0 ? startMs / 1000.0 : 0; durSec = 0; return; } deferOn = 0;
+  drop(); if (!q_idle() || sbh_other_player()) { snprintf(deferUrl, sizeof deferUrl, "%s", u); deferMs = startMs; deferOn = 1; st = VID_LOADING; err[0] = 0; posSec = startMs > 0 ? startMs / 1000.0 : 0; durSec = 0; return; } deferOn = 0;
   tGen++; startWait = 0; audioUnsup = 0; evPrepared = evCompleted = evError = evSeekDone = 0; evBuffering = -1; prepared = 0; infoWait = 0; seeking = 0; liveShown = 0; err[0] = 0; setWin = 0;
   posSec = pendingSeekMs > 0 ? pendingSeekMs / 1000.0 : startMs > 0 ? startMs / 1000.0 : 0; posAt = 0; durSec = 0; if (startMs > 0) pendingSeekMs = startMs; vW = vH = 0; /* (a jump asked before it started is kept) */
   if (!lib || !P.create) { st = VID_ERROR; snprintf(err, sizeof err, "no media player on this TV"); return; }
@@ -340,9 +345,15 @@ static void start_player(const char *u, int startMs) {
   if (P.set_error_cb) TC("set_error_cb", P.set_error_cb(pl, on_error, g));
   if (P.set_buffering_cb) TC("set_buffering_cb", P.set_buffering_cb(pl, on_buffering, g));
   { int sw, sh; screen(&sw, &sh); if (P.set_ecore_wl_display && win) { int r = TC("set_ecore_wl_display", P.set_ecore_wl_display(pl, DT_OVERLAY, win, 0, 0, sw, sh)); fprintf(stderr, "[video-tizen] display on the window: %d\n", r); setWin = 1; } }
-  place_on(pl); /* (its place and crop, before it prepares: the worker idle) */
+  int late = sbh_newer(); /* Tizen 6 and later: the player takes its place and volume once it is prepared (video_pump) */
+  if (!late)
+    place_on(pl); /* (its place and crop, before it prepares: the worker idle) */
+  else if (P.set_display_mode)
+    TC("set_display_mode", P.set_display_mode(pl, DM_LETTER_BOX));
   if (startSilent) { vol = 0; volFrom = volTo = 0; volMs = 0; } /* (a film held for its previews: its sound never starts before it does) */
-  if (P.set_volume) TC("set_volume", P.set_volume(pl, vol / 100.0f, vol / 100.0f)); volSent = vol;
+  if (P.set_volume && !late)
+    TC("set_volume", P.set_volume(pl, vol / 100.0f, vol / 100.0f));
+  volSent = vol;
   int r = TC("prepare_async", P.prepare_async(pl, on_prepared, g));
   fprintf(stderr, "[video-tizen] prepare %s -> %d\n", u, r);
   st = r == 0 ? VID_LOADING : VID_ERROR; if (r) snprintf(err, sizeof err, "the player refused the stream (%d)", r);
@@ -458,7 +469,7 @@ void video_pump(void) {
   pthread_mutex_unlock(&rsMu);
   if (ready)
     start_player(resolved, rsStart);
-  if (deferOn && q_idle()) { char u[4096]; snprintf(u, sizeof u, "%s", deferUrl); deferOn = 0; start_player(u, deferMs); } /* (the stream before is closed: this one starts) */
+  if (deferOn && q_idle() && !sbh_other_player()) { char u[4096]; snprintf(u, sizeof u, "%s", deferUrl); deferOn = 0; start_player(u, deferMs); } /* (the stream before is closed: this one starts) */
   if (!pl) return;
   if (startFailGen && (unsigned)startFailGen == curGen) { startFailGen = 0; st = VID_ERROR; snprintf(err, sizeof err, "the player would not start"); return; }
   if (evError) { int e = evError; evError = 0; unsigned c = (unsigned)e & 0xff;
@@ -474,6 +485,11 @@ void video_pump(void) {
     else if (c == 0x2f || c == 0x24) snprintf(err, sizeof err, "203 video codec or format not supported (0x%x)", (unsigned)e);
     else snprintf(err, sizeof err, "the TV's player stopped (0x%x)", (unsigned)e);
     fprintf(stderr, "[video-tizen] error 0x%x: %s\n", (unsigned)e, err); return; }
+  if (evPrepared && sbh_newer()) { /* before it starts: see start_player */
+    q_put(Q_PLACE, pl, 0, 0);
+    volSent = vol;
+    q_put(Q_VOL, pl, vol, 0);
+  }
   if (evPrepared) { evPrepared = 0; infoWait = 1; q_put(Q_INFO, pl, (int)curGen, 0); } /* (its details read by the worker) */
   if (infoWait) { pthread_mutex_lock(&pmu); int ok = pub.infoGen == curGen; double d = pub.dur; int w = pub.w, h = pub.h; char ac[32], vc[32]; snprintf(ac, sizeof ac, "%s", pub.ac); snprintf(vc, sizeof vc, "%s", pub.vc); pthread_mutex_unlock(&pmu);
     if (ok) { infoWait = 0; prepared = 1; tGen++; if (d > 0) durSec = d; vW = w; vH = h;

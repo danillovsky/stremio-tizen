@@ -29,6 +29,9 @@ void  sbh_drawable(int *w, int *h);         /* the surface's size in pixels */
 int   sbh_attribute(SDL_GLattr a, int *v);  /* the surface's real colour, depth and stencil bits */
 void *sbh_native_window(void);              /* the host's native window (the player's picture goes under it), or NULL */
 void  sbh_trace(const char *stage, const char *detail); /* a line of the start trace (data/start-trace.log) */
+int   sbh_newer(void);                      /* 1 on Tizen 6 and later (the hosts B, C and D) */
+int   sbh_other_player(void);               /* 1 while the host itself has one of the TV's players open */
+int   sbh_low_memory_take(void);            /* 1 once after the TV warned that its memory is low */
 void  video_pause_now(void);                /* video_tizen.c: pause at once, from the host's thread */
 
 #define SDL_CreateWindow(t, x, y, w, h, f) SDL_CreateWindow((t), (x), (y), (w), (h), 0) /* (a plain dummy window: no GL of SDL's own) */
