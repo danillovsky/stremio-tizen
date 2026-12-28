@@ -11,8 +11,10 @@ static struct {
     int down, longPress, active;
   } playHold;
   Mo playHoldA;
-  int open, started, live, failed, closing, mode, rateI;
+  int open, started, live, failed, closing, mode, rateI, barDown, scrub;
 } P;
+static int remoteScrub;
+static void cancel_seek(void) {}
 static struct {
   int holdOn;
 } GS;

@@ -1,26 +1,10 @@
 # Samsung TVs (preview)
 
-The Samsung build is a preview, and we have not run it on a Samsung TV yet. It builds on the [Stremio Origin Samsung port](https://github.com/stremio-origin/tizen) at version 1.1.0, which so far works best on Tizen 4 to 5.5 (TVs from about 2018 to 2020). On newer TVs that port often closes during start-up. If Origin fails on your TV, [open an issue](https://github.com/betterstremio/origin/issues) with the TV model, its Tizen version and what you saw.
-
-Each release has `io.github.betterstremio.origin_<version>_tizen-beta.tpk` and its `.sha256`. The Samsung package ID is `BtrOrigin1` and the app ID is `BtrOrigin1.StremioOrigin`.
-
-## Install in Developer Mode
-
-1. Put the TV and the computer running Apps2Samsung on the same network, and find the computer's LAN IP address.
-2. On the TV, open **Apps** and enter **12345** with the remote or its on-screen number pad. Turn **Developer Mode** on, enter the computer's IP address, and restart the TV. The Apps screen should now say **Develop Mode**.
-3. Download the TPK and its `.sha256` from the [latest release](https://github.com/betterstremio/origin/releases/latest). To check the download, run `sha256sum -c` (or `shasum -a 256 -c`) on the `.sha256` file in the same folder. On Windows, `Get-FileHash -Algorithm SHA256 <TPK>` should print the first field of the `.sha256` file.
-4. In [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), select the TV and install the TPK as a custom package. Sign in to Samsung if it asks. Apps2Samsung signs the package for that TV.
-5. Open **Origin** from Apps and sign in.
-
-[Stremio Origin's Samsung install guide](https://github.com/stremio-origin/tizen/blob/fdd1e6a30dfc42f19c845fe9ae1d9b09beda2311/docs/install.md) · [Apps2Samsung help](https://github.com/Apps2Samsung/Apps2Samsung/wiki)
-
-## Updates
-
-The app tells you when a newer version is out (Settings > About), but you install it yourself. Download the new TPK and install it over Origin in Apps2Samsung with the same signing profile, so the author certificate stays the same. Leave **Uninstall installed version first** off. If Apps2Samsung reports an author certificate mismatch, go back to the profile you used the first time. Removing the app deletes its settings and sign-in.
+The Samsung build is a preview, and it has not been run on a Samsung TV yet. How to install it is in the [README](../README.md). The package ID is `DvStremio1` and the app ID is `DvStremio1.StremioOrigin`, so it can sit beside Origin's own package.
 
 ## Build
 
-`tools/release.sh build X.Y.Z` builds the TPK with the other packages. For the TPK alone, run `bash packaging/tizen/pack.sh --clean`; it writes the TPK and its `.sha256` to `dist/` (or `$OUT`).
+GitHub builds the package on every push to `main` (`.github/workflows/tizen.yml`); the file is in the run's artifacts. By hand, run `bash packaging/tizen/pack.sh --clean`: it writes `Stremio-Tizen.tpk` and its `.sha256` to `dist/` (or `$OUT`). `packaging/tizen/RELEASE_VERSION` is the version people see.
 
 You need Bash on Linux or WSL with Zig 0.17.0, CMake, Ninja, pkg-config, Python 3, `shasum`, `unzip` and the .NET 8 SDK (`DOTNET` if it is not on PATH). `TIZEN_SYSROOT` (default `$ORIGIN_BUILD/tizen/sysroot`) must point at an ARM soft-float sysroot with EGL, GLES2, curl and PulseAudio headers, an ARM `usr/lib/libGLESv2.so` and the PulseAudio pkg-config files. Put the [SDL 2.30.12](https://www.libsdl.org/release/SDL2-2.30.12.tar.gz) and [zlib 1.3.1](https://zlib.net/fossils/zlib-1.3.1.tar.gz) tarballs in `$ORIGIN_BUILD/src` (default `~/origin-build/src`); the build checks both hashes.
 

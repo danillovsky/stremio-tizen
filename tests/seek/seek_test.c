@@ -7,6 +7,8 @@
 static struct {
   double seekT, seekLast, seekOffset, seekCommitAt, seekTxtUntil, lastKeyAt;
   int seekDir, rep, skm, skOn, mode, barDown;
+  int open, live, closing, failed, row, menu, ssOn, scrub; /* the timeline drag */
+  double lastAct;
   char seekTxt[48];
 } P;
 static double clock_at, position, duration, sent, tlogTarget, tlogCheckAt;
@@ -20,6 +22,7 @@ static void video_seek(double t) { sent = t; sends++; }
 static void video_seek_now(double t, int exact) { (void)t; (void)exact; assert(0); }
 static int tlog(void) { return 0; }
 static void arm_hide(void) {}
+static void app_touch(void) {}
 static void resume_drop(void) {}
 static const char *store_get(const char *key, const char *fallback) {
   (void)fallback;
@@ -54,7 +57,18 @@ static void tap(int dir, double elapsed, double target, const char *label) {
   assert(sends == 0);
   assert(fabs(P.seekCommitAt - clock_at - 1.2) < 0.000001);
 }
+static void drag(void) { /* a finger along the focused timeline: a full width is a fifth of the film, sent once, on release */
+  reset(500);
+  assert(!player_remote_pad_touch(0, .5f)); /* no film: not taken */
+  P.open = P.live = P.mode = P.row = 1;
+  assert(player_remote_pad_touch(0, .5f) && P.scrub && P.barDown);
+  assert(player_remote_pad_touch(1, .75f) && fabs(P.seekT - 550) < 0.001 && sends == 0);
+  assert(player_remote_pad_touch(2, .25f) && !P.scrub && !P.barDown);
+  assert(sends == 1 && fabs(sent - 450) < 0.001);
+  assert(!player_remote_pad_touch(1, .9f)); /* let go: nothing follows */
+}
 int main(void) {
+  drag();
   reset(100.25);
   tap(1, 0, 110.25, "+10s");
   tap(1, .7, 120.25, "+20s");

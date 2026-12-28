@@ -7,6 +7,8 @@
 static struct {
   double seekT, seekCommitAt, lastKeyAt, seekLast, seekTxtUntil, seekOffset;
   int seekDir, rep, skm, skOn, mode, barDown;
+  int open, live, closing, failed, row, menu, ssOn, scrub; /* the timeline drag */
+  double lastAct;
   char seekTxt[48];
 } P;
 static double clock_at, position, duration, sent, tlogTarget, tlogCheckAt;
@@ -39,6 +41,7 @@ static int tlog(void) {
   return 0;
 }
 static void arm_hide(void) {}
+static void app_touch(void) {}
 static void resume_drop(void) {
   P.seekLast = -1;
 }

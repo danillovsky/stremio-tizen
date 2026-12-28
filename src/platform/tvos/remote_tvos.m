@@ -255,4 +255,9 @@ void tvos_idle_timer(int allowed) {
   app.idleTimerDisabled = !allowed;
   fprintf(stderr, "[video] the TV may sleep: %s\n", allowed ? "yes" : "no (a film plays)");
 }
+#else /* arrow keys only (target.h): the window's own keys, nothing to prepare */
+#import <UIKit/UIKit.h>
+#include <SDL2/SDL.h>
+void tvos_remote_prepare(SDL_Window *w) { (void)w; }
+void tvos_idle_timer(int allowed) { UIApplication.sharedApplication.idleTimerDisabled = !allowed; }
 #endif
