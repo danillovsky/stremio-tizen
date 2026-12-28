@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Instalador Stremio TV</string>
+<key>CFBundleDisplayName</key><string>Instalador Stremio TV</string>
+<key>CFBundleIdentifier</key><string>io.github.danillovsky.stremio-tv-installer</string>
+<key>CFBundleExecutable</key><string>StremioInstaller</string>
+<key>CFBundleIconFile</key><string>icon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+<key>CFBundleVersion</key><string>@VERSION@</string>
+<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+<key>CFBundleLocalizations</key><array><string>pt-BR</string><string>en</string></array>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Para encontrar a sua TV Samsung e instalar o Stremio nela. / To find your Samsung TV and install Stremio on it.</string>
+</dict></plist>
