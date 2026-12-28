@@ -9,5 +9,15 @@
  "Stremio for Apple TV": "Stremio para Apple TV",
  "GitHub Releases": "Releases no GitHub",
  "Scan to open this release on GitHub": "Escaneie para abrir esta versão no GitHub",
- "Checks this project's GitHub releases": "Consulta as versões deste projeto no GitHub"
+ "Checks this project's GitHub releases": "Consulta as versões deste projeto no GitHub",
+ "Dubbed or subtitled": "Dublado ou legendado",
+ "Dubbed: subtitled when a title has no dub. Subtitled: the original audio with subtitles": "Dublado: legendado quando não houver dublagem. Legendado: áudio original com legendas",
+ "Dubbed": "Dublado",
+ "Subtitled": "Legendado",
+ "Original audio": "Áudio original",
+ "shown in 1080p here": "exibido em 1080p",
+ "Looking for other qualities…": "Procurando outras qualidades…",
+ "No other quality found": "Nenhuma outra qualidade encontrada",
+ "That quality did not play. Back to the automatic choice": "Essa qualidade não abriu. Voltando à escolha automática",
+ "This source is taking too long": "Esta fonte está demorando demais"
 }

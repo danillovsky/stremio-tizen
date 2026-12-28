@@ -31,6 +31,10 @@
 #define SB_P2P_DISK_ONLY 1 /* the P2P window in the data folder as segment files */
 #define SB_FONT_DIR "/System/Library/Fonts"
 #define SB_FONTS_EXACT 1
+#define SB_BEST_ON_BY_DEFAULT 1 /* Play starts the film by itself, no list first, until switched off */
+#define SB_BEST_RANK_DEFAULT "lang" /* ... the wanted language before anything else (dubbed, else subtitled) */
+#define SB_PREF_RES_DEFAULT "1080" /* ... in 1080p, then lower; the player's Quality button goes up to 4K */
+#define SB_PREF_RES_SOFT 1 /* ... and above that only when nothing else has the language */
 #define SB_GAMEPAD 1 /* a game controller's shoulder buttons seek (core/gamepad.c through SDL) ... */
 #define SB_GAMEPAD_SYSTEM_KEYS 1 /* ... its D-pad, A, B and Start already arrive as the remote's keys */
 #endif

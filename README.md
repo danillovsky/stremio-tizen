@@ -30,6 +30,7 @@ Click the button and the `.ipa` file downloads directly. Then follow the [instal
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 1.2 | Dec 28, 2026 | OK on a title plays it straight away, with the source picked for you: dubbed first, or subtitled if there is no dub, at 1080p and then lower. A source that fails or hangs is replaced on its own. New Dubbed or subtitled preference, and a Quality button in the player that switches up to 4K without leaving the film | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.2/Stremio-tvOS.ipa) |
 | 1.1 | Dec 14, 2026 | tvOS native focus (the system's own navigation and focus sound), Siri Remote timeline scrubbing, clearer focus in Continue Watching, more controlled scrolling, faster title browsing, instant Keys panels and QR codes, quicker tab switches, and an in-app link to new releases | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa) |
 | 1.0 | Dec 13, 2026 | First version: tvOS and Apple TV+ style interface, billboard with trailer on Home, Apple TV+ style title page, smooth transitions between titles, clean player, automatic subtitles, more precise Siri Remote, Apple TV stays awake during films, lighter on Apple TV HD | [Download IPA (19.8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 
@@ -261,6 +262,7 @@ Clique no botão e o arquivo `.ipa` baixa direto. Depois, siga a [instalação](
 
 | Versão | Data | Novidades | Download |
 |---|---|---|---|
+| 1.2 | 28/12/2026 | OK no título já reproduz, com a fonte escolhida por você nas preferências: dublado primeiro, ou legendado se não houver dublagem, em 1080p e depois menores. Fonte que falha ou trava é trocada sozinha. Nova preferência Dublado ou legendado e botão Qualidade no player, que troca até 4K sem sair do filme | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.2/Stremio-tvOS.ipa) |
 | 1.1 | 14/12/2026 | Foco nativo do tvOS (a navegação e o som de foco do próprio sistema), arraste na linha do tempo com o Siri Remote, foco mais visível em Continuar assistindo, rolagem mais controlada, troca de títulos mais rápida, painéis de Chaves e QR que abrem na hora, troca de abas mais ágil e aviso de nova versão dentro do app | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa) |
 | 1.0 | 13/12/2026 | Primeira versão: interface no estilo tvOS e Apple TV+, destaque com trailer no Início, página do título como no Apple TV+, transições suaves entre os títulos, player limpo, legendas automáticas, Siri Remote mais preciso, Apple TV acordado no filme e mais leve no Apple TV HD | [Baixar IPA (19,8 MB)](https://github.com/danillovsky/stremio-tvos/releases/download/v1.0/Stremio-tvOS.ipa) |
 

@@ -1344,6 +1344,29 @@ static void logo_pick(void) {
     }
   }
 }
+/* Home's Play (openStreams, not the list asked for again): it plays, when Play picks by itself */
+static int play_asked(void) {
+  return D.p.openStreams && !D.p.reopenStreams && best_on() && strcmp(D.p.it.type, "tv");
+}
+/* the page at rest for a moment: what Play would start is chosen already, so it starts at once */
+static void play_ahead(void) {
+  static char last[80];
+  static double since;
+  char vid[80];
+  if (!D.meta || !best_on() || !strcmp(D.p.it.type, "tv") || streams_open() || player_open() || !play_target(vid, sizeof vid))
+    return;
+  if (strcmp(vid, last)) {
+    snprintf(last, sizeof last, "%s", vid);
+    since = app_now();
+    return;
+  }
+  if (since && app_now() - since >= 1.2) {
+    since = 0;
+    Stream r;
+    if (!sb_resume_stream(ID(), vid, &r)) /* (one being resumed keeps its stream) */
+      best_ahead(D.p.it.type, vid, best_runtime(D.meta));
+  }
+}
 static void render(void) {
   D.ver++;
   int hadPpl = D.nppl;
@@ -1375,7 +1398,7 @@ static void render(void) {
     if (av)
       snprintf(avb, sizeof avb, "%s", av);
     av = avb[0] ? avb : NULL; /* av may point into the params cleared next */
-    int oe = D.p.openStreams;
+    int go = play_asked(), oe = D.p.openStreams && !go;
     D.p.openStreams = 0;
     D.p.it.videoId[0] = 0;
     /* landing on the episode list as the page opens: laid out that way from the first frame */
@@ -1393,6 +1416,8 @@ static void render(void) {
         paint();
         if (oe)
           detail_open_streams(vid);
+        if (go)
+          play_best();
         return;
       }
     }
@@ -1400,11 +1425,13 @@ static void render(void) {
   } else {
     char vid[80];
     snprintf(vid, sizeof vid, "%s", D.p.it.videoId);
-    int oe = D.p.openStreams && D.p.reopenStreams && vid[0];
+    int go = play_asked(), oe = D.p.openStreams && D.p.reopenStreams && vid[0];
     D.p.openStreams = 0;
     paint(); /* (Play is the way in, the best stream on or off) */
     if (oe)
       detail_open_streams(vid);
+    if (go)
+      play_best();
   }
 }
 /* the details as they come: held back while their translation is on its way (1.5 s at most) */
@@ -1680,7 +1707,11 @@ static int key_in(int k) {
       return 1;
     }
     if (k == K_DOWN || k == K_OK) {
-      expand_preview();
+      char vid[80];
+      if (k == K_OK && best_on() && play_target(vid, sizeof vid))
+        play_best(); /* the film at once; Down for its page */
+      else
+        expand_preview();
       return 1;
     }
     if (k == K_UP) {
@@ -1872,6 +1903,7 @@ static int key_in(int k) {
   return 1;
 }
 static void tick(float dt) {
+  play_ahead();
   if (D.meta && !strcmp(D.p.it.type, "tv") && time(NULL) >= D.liveFactsAt)
     facts_build();
   if (D.meta && (rsLib != lib_version() || rsEp != D.epIdx || rsW != SB_W || rsGen != i18n_gen()))
@@ -2444,7 +2476,12 @@ static void draw_preview(void) {
   meta_draw_p(&DC.mp[logo != 0], anchor, titleY + 138, WHITE_A(230), align);
   if (*DC.desc)
     text_draw_wrapped(DC.desc, anchor, titleY + 179, titleW, 3, 24, 400, WHITE_A(235), 0, align, 31);
-  key_hint(anchor, y + h - 39, K_OK, T("Open details"), WHITE_A(245), rtl);
+  if (best_on()) {
+    key_hint(anchor, y + h - 39, K_OK, T("Play"), WHITE_A(245), rtl);
+    float after = 38 + text_width(T("Play"), 24, 600, 0) + 44;
+    key_hint(rtl ? anchor - after : anchor + after, y + h - 39, K_DOWN, T("Details"), WHITE_A(190), rtl);
+  } else
+    key_hint(anchor, y + h - 39, K_OK, T("Open details"), WHITE_A(245), rtl);
   hit_add(inset, y, w, h, preview_focus, NULL, 0, 0);
   hit_native_last(1);
 

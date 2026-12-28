@@ -292,6 +292,7 @@ static const Opt BESTM[] = {
   { "best", "My preferences" }, { "first", "First in the addon's list" }
 }; /* Pick: the app's own ranking by the preferences, or the first stream of the first addon (the addons sort and filter) */
 static const Opt RESO[] = { { "auto", "Best this TV can show" }, { "2160", "4K" }, { "1080", "1080p" }, { "720", "720p" } };
+static const Opt WATCHM[] = { { "dub", "Dubbed" }, { "sub", "Subtitled" } };
 static const Opt STYPEO[] = { { "both", "Debrid and P2P" }, { "debrid", "Debrid only" }, { "p2p", "Prefer P2P" } };
 static const Opt NOLANGM[] = {
   { "play", "Play the best anyway" }, { "list", "Show the list" }
@@ -361,7 +362,7 @@ static const Opt ACCENT_OPTS[] = { { "logo", "From the logo" },
                                    { "graphite", "Graphite" } };
 #define NCAT 14
 /* Preferences' and Autoplay's rows (the rows as built; prefS and autoS are the ones shown) */
-enum { PB_AUTO, PB_LANG, PB_BEST, PB_ORIG, PB_SUBS, PB_RES, PB_QUAL, PB_TYPE, PB_ONLY, PB_N };
+enum { PB_MODE, PB_AUTO, PB_LANG, PB_BEST, PB_ORIG, PB_SUBS, PB_RES, PB_QUAL, PB_TYPE, PB_ONLY, PB_N };
 enum { AB_ON, AB_MODE, AB_NOLANG, AB_ORDER, AB_N };
 static Setting recsS[12 + RECS_MAX_LANGS];
 static Setting prefBase[PB_N], prefS[PB_N], autoBase[AB_N], autoS[AB_N];
@@ -861,7 +862,7 @@ static Setting orderPicker;
 static void close_pick(void);
 static void play_layout(void);
 static int rank_custom(void) {
-  return !strcmp(store_get("autoBestRank", "picture"), "custom");
+  return !strcmp(store_get("autoBestRank", SB_BEST_RANK_DEFAULT), "custom");
 }
 /* an order list into dst (core/best.c's own parser, so the ranker and this page read it alike; ORDC is in BEST_C_* order) */
 static void ord_parse(const char *list, int *dst) {
@@ -891,7 +892,7 @@ static void ord_fill(void) {
 /* the page opens on the saved order while Custom is on; else on the order the plain ranking amounts to (nothing is
    stored, nor is Custom turned on, until a row is moved) */
 static void ord_open(void) {
-  const char *rk = store_get("autoBestRank", "picture");
+  const char *rk = store_get("autoBestRank", SB_BEST_RANK_DEFAULT);
   ord_parse(!strcmp(rk, "custom") ? store_get("autoBestOrder", ORD_DEFAULT)
             : !strcmp(rk, "lang")  ? ORD_LANGFIRST
                                    : ORD_DEFAULT,
@@ -1002,7 +1003,7 @@ static int rank_orig(void) {
   return !strcmp(store_get("forceOrigAudio", "false"), "true");
 }
 static int rank_by_lang(void) { /* the plain ranking is picture first: the language rows follow the other two */
-  return strcmp(store_get("autoBestRank", "picture"), "picture") != 0;
+  return strcmp(store_get("autoBestRank", SB_BEST_RANK_DEFAULT), "picture") != 0;
 }
 static void rank_name(char *b, size_t cap) { /* the language the rows speak of, translated */
   char t[96];
@@ -1023,7 +1024,7 @@ static int rank_clauses(char *out, size_t cap) {
   size_t n = 0;
   out[0] = 0;
 #define RANK_ADD() n += (size_t)snprintf(out + n, cap - n, "%s%s", n ? ", " : "", one)
-  const char *r = store_get("prefRes", "auto");
+  const char *r = store_get("prefRes", SB_PREF_RES_DEFAULT);
   for (int i = 1; i < 4; i++)
     if (!strcmp(r, RESO[i].v)) {
       snprintf(one, sizeof one, "%s", T1("up to {res}", "res", T(RESO[i].lb)));
@@ -1062,10 +1063,10 @@ static char rankSig[640];
    returns 1 then */
 static int rank_refresh(void) {
   char sig[640];
-  snprintf(sig, sizeof sig, "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%d", store_get("autoBestRank", "picture"),
+  snprintf(sig, sizeof sig, "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%d", store_get("autoBestRank", SB_BEST_RANK_DEFAULT),
            store_get("autoBestOrder", ""), store_get("autoBestNoLang", "play"),
            store_get("enableDefaultAudioTrack", "true"), store_get("defaultAudioTrack", "eng"),
-           store_get("forceOrigAudio", "false"), store_get("autoBestMode", "best"), store_get("prefRes", "auto"),
+           store_get("forceOrigAudio", "false"), store_get("autoBestMode", "best"), store_get("prefRes", SB_PREF_RES_DEFAULT),
            store_get("prefQuality", QUAL_ALL), store_get("prefStreamType", "both"), i18n_gen(),
            best_switch_on()); /* (autoplay on or off: its rows come and go) */
   if (!strcmp(sig, rankSig))
@@ -1082,7 +1083,7 @@ static int rank_refresh(void) {
   snprintf(a, sizeof a, "%s", orig ? T("No stream in the original language") : T1("No stream in {lang}", "lang", nm));
   rank_set(&autoBase[AB_NOLANG], a, "");
   /* the live summary under Pick */
-  const char *rk = store_get("autoBestRank", "picture");
+  const char *rk = store_get("autoBestRank", SB_BEST_RANK_DEFAULT);
   int list = !strcmp(store_get("autoBestNoLang", "play"), "list"), lw = rank_lang_wanted();
   int more = rank_clauses(rest, sizeof rest);
   snprintf(c, sizeof c, "%s",
@@ -1145,6 +1146,7 @@ static void play_layout(void) {
   playS[n++] = playBase[5];
 #endif
   int lw = rank_lang_wanted(), np = 0, na = 0;
+  prefS[np++] = prefBase[PB_MODE];
   prefS[np++] = prefBase[PB_AUTO];
   prefS[np++] = prefBase[PB_LANG];
   if (lw && !rank_custom())
@@ -1361,6 +1363,8 @@ static void build(void) {
         UI_SOUND_DEFAULT);
   set_s(&audS[naud++], "uiSoundVol", "Interface sound level",
         SB_PRECISE_POINTER_NAV ? "Relative to system volume" : "Of the TV\xe2\x80\x99s volume", SVOL, 10, "30");
+  set_s(&prefBase[PB_MODE], "watchMode", "Dubbed or subtitled",
+        "Dubbed: subtitled when a title has no dub. Subtitled: the original audio with subtitles", WATCHM, 2, "dub");
   set_s(&prefBase[PB_AUTO], "enableDefaultAudioTrack", "Auto audio track",
         "Pick the audio language below when a film has several", OO, 2, "true");
   set_s(&prefBase[PB_LANG], "defaultAudioTrack", "Audio language", "Preferred language for audio tracks",
@@ -1372,7 +1376,7 @@ static void build(void) {
         "A title in the language it was made in when a stream has it. Otherwise the default language", OO, 2, "false");
   set_s(&prefBase[PB_SUBS], "subsLang", "Subtitles", "Chosen by itself when a film starts", COMMON_LANGUAGES,
         sizeof COMMON_LANGUAGES / sizeof *COMMON_LANGUAGES, "eng");
-  set_s(&prefBase[PB_RES], "prefRes", "Resolution", "The highest picture autoplay picks", RESO, 4, "auto");
+  set_s(&prefBase[PB_RES], "prefRes", "Resolution", "The highest picture autoplay picks", RESO, 4, SB_PREF_RES_DEFAULT);
   set_s(&prefBase[PB_QUAL], "prefQuality", "Source quality",
         "Unticked types are only played when nothing else is found", QUALO, 4, QUAL_ALL);
   set_s(&prefBase[PB_TYPE], "prefStreamType", "Stream type",
@@ -1743,7 +1747,7 @@ int settings_apply_pref(const char *k, const char *v) {
   if (!strcmp(k, "bingeWatch"))
     store_set("enableNextVideo", v);
   if (!strcmp(k, "bgTrailer") || !strcmp(k, "autoBestMode") || !strcmp(k, "autoBestRank") ||
-      !strcmp(k, "autoBestNoLang") || !strcmp(k, "autoBestOrder") || !strcmp(k, "defaultAudioTrack") ||
+      !strcmp(k, "autoBestNoLang") || !strcmp(k, "autoBestOrder") || !strcmp(k, "defaultAudioTrack") || !strcmp(k, "watchMode") ||
       !strcmp(k, "forceOrigAudio") || !strcmp(k, "enableDefaultAudioTrack") || !strcmp(k, "prefRes") ||
       !strcmp(k, "prefQuality") || !strcmp(k, "prefStreamType") || !strcmp(k, "dvPrefer"))
     play_layout();
@@ -1878,7 +1882,7 @@ static void set_val(Setting *o, const char *v, int dir) {
     recs_rows_again();
   } /* no language twice (the second list never offers the main one); the rows for more languages come and go */
   if (!strcmp(o->k, "autoBestMode") || !strcmp(o->k, "autoBestRank") || !strcmp(o->k, "autoBestNoLang") ||
-      !strcmp(o->k, "defaultAudioTrack") || !strcmp(o->k, "forceOrigAudio") ||
+      !strcmp(o->k, "defaultAudioTrack") || !strcmp(o->k, "watchMode") || !strcmp(o->k, "forceOrigAudio") ||
       !strcmp(o->k, "enableDefaultAudioTrack") || !strcmp(o->k, "prefRes") || !strcmp(o->k, "prefQuality") ||
       !strcmp(o->k, "prefStreamType"))
     play_layout(); /* the ranking's rows and words come and go with the pick, the ranking and the audio language */
@@ -1936,6 +1940,7 @@ static float right_w(const Setting *o,
 static int keep_ds(const Setting *o) {
   return (o >= supS && o < supS + sizeof supS / sizeof *supS) || !strcmp(o->k, "autoBest") ||
          !strcmp(o->k, "autoBestMode") || !strcmp(o->k, "__bestLang") || !strcmp(o->k, "autoBestOrder") ||
+         !strcmp(o->k, "watchMode") ||
          !strcmp(o->k, "prefRes") || !strcmp(o->k, "prefQuality") || !strcmp(o->k, "prefStreamType") ||
          !strcmp(o->k, "bgPreview") || !strcmp(o->k, "__tmdbKey") ||
          !strncmp(o->k, "__tmdb", 6);

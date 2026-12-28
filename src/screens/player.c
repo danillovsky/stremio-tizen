@@ -308,7 +308,7 @@ static float kf(double at, float dur, const float *c, float delay) {
 }
 
 /* ---- state ---- */
-#define MAXBTN 8
+#define MAXBTN 12 /* (an episode with a next one has ten) */
 #define MAXROW 64
 #define AUDIO_MAX MAXROW /* the Matroska reader keeps up to 64 track entries */
 typedef struct {
@@ -464,7 +464,7 @@ static struct {
   /* pictured: this source's picture has run at least once (a failure after it is not a stream that "didn't play");
      autoNextAt: an auto-picked stream that failed tries the next one by itself then */
   int pictured;
-  double autoNextAt;
+  double autoNextAt, vidAt; /* vidAt: this source was handed to the player */
   int lastVw, lastVh;
   float layoutW, layoutH;
   PicRect picture;
@@ -492,7 +492,7 @@ static struct {
   double adxRetryAt;
   unsigned adxReq;
   /* tray */ struct {
-    int kind; /* 0 none 1 eps 2 src 3 aud 4 subs 5 epsrc */
+    int kind; /* 0 none 1 eps 2 src 3 aud 4 subs 5 epsrc 6 quality */
     char tabs[40][48];
     int ntabs, tab, seasonList[40], season;
     int zone; /* 0 row 1 tabs 2 cols */
@@ -813,7 +813,9 @@ static void set_status(const char *t) {
 }
 /* a stream the app chose (the best one, the next episode's, Resume's remembered one) rather than one picked from a
    list: when it fails before its picture ever ran, the next best is tried by itself, a few times at most */
-#define AUTO_TRIES 5
+#define AUTO_TRIES 8
+#define AUTO_SLOW 15 /* s without a first picture: that source is given up for the next (40 while it is loading) */
+static int qualN, qualI; /* the Quality choice: how many sources of that picture are kept to try, the one playing */
 static int autoPick, autoTries, autoFromStart; /* autoFromStart: "Watch from the beginning", kept by the retries */
 static void fail(const char *t) {
   player_key_cancel();
@@ -825,7 +827,7 @@ static void fail(const char *t) {
   if (P.canNext)
     best_skip(P.st.url); /* OK picks the best of the others */
   int autoGo = P.canNext && autoPick && !P.pictured && autoTries < AUTO_TRIES;
-  P.autoNextAt = autoGo ? now_() + 1.5 : 0;
+  P.autoNextAt = autoGo ? now_() + 0.6 : 0;
   if (autoGo)
     fprintf(stderr, "[player] auto-picked stream failed: the next one by itself (%d of %d)\n", autoTries + 1,
             AUTO_TRIES);
@@ -3610,6 +3612,8 @@ static void build_btns(void) {
     B("eps", "p_eps", T("Episodes"), 0);
   if (!P.isTrailer)
     B("src", "p_src", T("Sources"), 0);
+  if (!P.isTrailer && strcmp(P.type, "tv"))
+    B("qua", "p_qual", T("Quality"), 0);
   if (P.isTrailer) {
     if (trSubsN)
       B("cc", "p_subs", T("Subtitles"), 0);
@@ -3655,6 +3659,20 @@ static void build_btns(void) {
   for (int k = 0; k < i; k++) {
     P.btns[k].x = P.btns[k].x0 + P.btns[k].dx.v;
   }
+}
+static const char *tray_btn(int kind) { /* the button a tray (P.tray.kind, negative while it closes) opens from */
+  switch (kind < 0 ? -kind : kind) {
+  case 1:
+  case 5:
+    return "eps";
+  case 2:
+    return "src";
+  case 3:
+    return "aud";
+  case 6:
+    return "qua";
+  }
+  return "subs";
 }
 static int btn_index(const char *id) {
   for (int i = 0; i < P.nbtn; i++)
@@ -4498,6 +4516,7 @@ static void on_src_done(int total, void *ud) {
   } /* its rows fade in where the waiting ones were */
   if (src_tray())
     src_rows();
+  refresh_tray(6);
 }
 /* a folded list's rows go once it has closed */
 static void src_tick(float dt) {
@@ -4747,6 +4766,112 @@ static void src_choose(int i) {
   }
   autoPick = autoFromStart = 0; /* (picked from the tray) */
   play_stream(&s, v, same ? video_time() : 0);
+}
+/* ---- the Quality tray: one card per picture size the addons have for this video, each the best source of that size in
+   the wanted language. A choice carries on from the same moment, behind the title's art; when that source does not
+   play, the next ones of the same size are tried, then the automatic pick ---- */
+#define QUAL_KEEP 4
+static Stream qualQ[QUAL_KEEP];
+static char qualVid[80];
+static const int QUAL_RES[] = { 2160, 1440, 1080, 720, 480 };
+static const char *qual_name(int res) {
+  return res == 2160 ? "4K" : res == 1440 ? "1440p" : res == 1080 ? "1080p" : res == 720 ? "720p" : "SD";
+}
+/* the streams of the lists so far that can play here (the caller frees it) */
+static const Stream **qual_list(int *n) {
+  int cap = 0;
+  *n = 0;
+  for (int g = 0; g < P.srcs.ng; g++)
+    cap += P.srcs.g[g].n;
+  const Stream **l = cap ? malloc((size_t)cap * sizeof *l) : NULL;
+  for (int g = 0; l && g < P.srcs.ng; g++)
+    for (int i = 0; i < P.srcs.g[g].n; i++) {
+      const Stream *s = &P.srcs.g[g].items[i];
+      if (s->url[0] && can_play(s) && !sb_stream_is_limit(s) && !best_was_skipped(s))
+        l[(*n)++] = s;
+    }
+  return l;
+}
+static void qual_rows(void) {
+  int n, waiting = 0, cur = best_res_level(&P.st), rows = 0;
+  const Stream **l = qual_list(&n);
+  BestLangs langs;
+  BestOrder ord;
+  audiolang_langs(P.type, P.id, &langs);
+  best_order_load(&ord);
+  const TvCaps *caps = best_caps();
+  for (int g = 0; g < P.srcs.ng; g++)
+    waiting |= P.srcs.g[g].st < 2;
+  for (size_t q = 0; q < sizeof QUAL_RES / sizeof *QUAL_RES; q++) {
+    int res = QUAL_RES[q];
+    BestRate r;
+    const Stream *s = l ? best_pick_res(l, n, res, best_dur(P.meta, P.type), caps, -1, &r, &langs, &ord) : NULL;
+    if (!s && res != cur)
+      continue;
+    TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 4);
+    if (!x)
+      break;
+    rows++;
+    x->i = res;
+    x->on = res == cur;
+    snprintf(x->lb, sizeof x->lb, "%s", qual_name(res));
+    snprintf(x->u, sizeof x->u, "q%d", res);
+    if (x->on)
+      snprintf(x->sub, sizeof x->sub, "%s", T("Playing"));
+    else {
+      size_t k = (size_t)snprintf(x->sub, sizeof x->sub, "%s",
+                                  langs.orig || !langs.pri[0] ? T("Original audio") : r.tier == 0 ? T("Dubbed") : T("Subtitled"));
+      StreamTags tags;
+      best_stream_tags(s, &langs, NULL, &tags);
+      if (tags.sizeMB > 0 && k < sizeof x->sub)
+        k += (size_t)snprintf(x->sub + k, sizeof x->sub - k, "  \xc2\xb7  %.1f GB", tags.sizeMB / 1000);
+      if (caps && caps->maxRes && res > caps->maxRes && k < sizeof x->sub)
+        snprintf(x->sub + k, sizeof x->sub - k, "  \xc2\xb7  %s", T("shown in 1080p here"));
+    }
+  }
+  free(l);
+  if (waiting || rows < 2) {
+    TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 0);
+    if (x) {
+      x->spin = waiting;
+      snprintf(x->lb, sizeof x->lb, "%s", waiting ? T("Looking for other qualities\xe2\x80\xa6") : T("No other quality found"));
+    }
+  }
+}
+static void qual_choose(int res) {
+  if (res == best_res_level(&P.st)) {
+    close_tray();
+    return;
+  }
+  int n;
+  const Stream **l = qual_list(&n);
+  BestLangs langs;
+  BestOrder ord;
+  audiolang_langs(P.type, P.id, &langs);
+  best_order_load(&ord);
+  qualN = qualI = 0;
+  while (l && qualN < QUAL_KEEP) {
+    BestRate r;
+    const Stream *s = best_pick_res(l, n, res, best_dur(P.meta, P.type), best_caps(), -1, &r, &langs, &ord);
+    if (!s)
+      break;
+    qualQ[qualN++] = *s;
+    for (int i = 0; i < n; i++) /* (the same file offered twice is one try) */
+      if (l[i] && !strcmp(l[i]->url, qualQ[qualN - 1].url))
+        l[i] = NULL;
+  }
+  free(l);
+  if (!qualN)
+    return;
+  double at = video_time();
+  if (!(at > 0))
+    at = P.lastPos;
+  save_progress(1); /* (where every retry carries on from) */
+  snprintf(qualVid, sizeof qualVid, "%s", P.vid);
+  autoPick = 1;
+  autoTries = autoFromStart = 0;
+  fprintf(stderr, "[player] quality: %s, %d source(s)\n", qual_name(res), qualN);
+  play_stream(&qualQ[0], qualVid, at > 0 ? at : 0);
 }
 /* alternate audio rows of the Audio tray (none unless the platform offers it) */
 static void alt_tray_rows(void) {
@@ -5176,6 +5301,12 @@ static void tray_data(void) {
       }
       x->on = !strcmp(js_str(e, "id", ""), P.vid);
     }
+  } else if (t.kind == 6) {
+    snprintf(P.tray.title, 300, "%s", T("Quality"));
+    P.tray.ntabs = 0;
+    P.tray.tab = 0;
+    srcs_begin(P.vid);
+    qual_rows();
   } else if (t.kind == 2 || t.kind == 5) {
     if (t.kind == 2)
       snprintf(P.tray.title, 300, "%s",
@@ -5268,7 +5399,7 @@ static void render_tray(int fresh) {
 }
 static int subTab; /* the subtitle tab last used (kept while the app runs) */
 static void open_tray(int kind) {
-  if (kind != 2 && kind != 5)
+  if (kind != 2 && kind != 5 && kind != 6)
     srcs_free();
   else {
     mo_set(&SR.y, 0);
@@ -5292,6 +5423,11 @@ static void open_tray(int kind) {
   tm_reset();
   TM.quiet = 1;
   render_tray(1);
+  if (kind == 6) {
+    for (int i = 0; i < P.srcs.ng; i++)
+      src_ask(i); /* (an answer can come at once: the cards are laid out again after) */
+    render_tray(1);
+  }
   TM.quiet = 0;
   tray_origin();
   /* it starts small at its button and grows (the closing motion is set by the classes, see css()) */
@@ -5309,7 +5445,7 @@ static void open_tray(int kind) {
 static int ph_item_centre(const char *id, float *x, float *y);
 static void tray_origin(void) {
   int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind;
-  const char *id = ak == 1 || ak == 5 ? "eps" : ak == 2 ? "src" : ak == 3 ? "aud" : "subs";
+  const char *id = tray_btn(ak);
   if (form_touch() && ph_item_centre(id, &P.tray.ox, &P.tray.oy))
     return; /* a phone: from its item in the row (or the menu's dots, when it moved there) */
   int b = btn_index(id);
@@ -5398,6 +5534,10 @@ static int alt_tray_choose(const TItem *it) {
 static void choose(TItem *it) {
   if (!it)
     return;
+  if (it->k == 4 && P.tray.kind == 6) {
+    qual_choose(it->i);
+    return;
+  }
   if (it->k == 4 && P.tray.kind == 4) {
     if (sub_filter(it)) {
       browse_subs(it);
@@ -5712,7 +5852,7 @@ static void act(const char *id) {
   else if (!strcmp(id, "cc"))
     cc_toggle();
   else
-    open_tray(!strcmp(id, "eps") ? 1 : !strcmp(id, "src") ? 2 : !strcmp(id, "aud") ? 3 : 4);
+    open_tray(!strcmp(id, "eps") ? 1 : !strcmp(id, "src") ? 2 : !strcmp(id, "aud") ? 3 : !strcmp(id, "qua") ? 6 : 4);
   arm_hide();
 }
 static void back(void) {
@@ -6329,6 +6469,7 @@ static int r81_tick(VidState vs) {
 }
 static void start_video(void) {
   P.started = 1;
+  P.vidAt = now_();
   P.isTrailer = !strcmp(P.type, "other");
   P.isHls = strstr(P.url, ".m3u8") != NULL;
   P.liveCh = 0;
@@ -6890,12 +7031,21 @@ static void try_next(void) {
   P.autoNextAt = 0;
   if (autoPick)
     autoTries++; /* (OK during the wait counts as the try the wait was for) */
+  if (autoPick && qualN && !strcmp(qualVid, P.vid)) {
+    if (++qualI < qualN) { /* another source of the picture size chosen */
+      play_stream(&qualQ[qualI], qualVid, 0);
+      return;
+    }
+    qualN = 0;
+    toast(T("That quality did not play. Back to the automatic choice"), 3500, NULL);
+  }
   prepare(P.vid, 0, 0);
   set_status(T("Choosing the best stream"));
   bestSess++;
   bestTok = best_choose(P.type, P.vid, best_runtime(P.meta), on_best_status, on_best_done, (void *)(uintptr_t)bestSess);
 }
 static void choose_prepared(const char *vid, int fromStart) {
+  qualN = 0;
   autoPick = 1;
   autoTries = 0;
   autoFromStart = fromStart;
@@ -6955,6 +7105,7 @@ void player_shuffle_episodes(const char *type, const char *id, const cJSON *vide
   choose_prepared(shuffleIds[0], 1);
 }
 void player_play(const Stream *s, const char *type, const char *id, const char *vid, int fromStart) {
+  qualN = 0;
   autoPick = app_play_auto_pick; /* Resume's remembered stream; one picked from a list asks first */
   autoTries = 0;
   autoFromStart = fromStart;
@@ -7586,7 +7737,7 @@ static void foc_update(void) {
   int fi = P.bIdx;
   if (P.mode == 2 && P.tray.kind) {
     int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind;
-    int b = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 2 ? "src" : ak == 3 ? "aud" : "subs");
+    int b = btn_index(tray_btn(ak));
     if (b >= 0)
       fi = b;
   }
@@ -7655,6 +7806,10 @@ void player_tick(float dt) {
   r81_watch(); /* (#81: a reload the pump just sent restarts the converted stream's wait for a picture) */
   sync_tick();
   css();
+  if (autoPick && P.started && !P.pictured && !P.failed && !P.closing && !P.isTrailer && !P.isP2p &&
+      strcmp(P.type, "tv") && autoTries < AUTO_TRIES &&
+      now_() - P.vidAt > (video_buffered_end() > 0 ? AUTO_SLOW + 25 : AUTO_SLOW))
+    fail(T("This source is taking too long")); /* it never says it failed: left to itself it would load for ever */
   if (P.failed && !P.closing && P.autoNextAt && now_() >= P.autoNextAt) {
     try_next(); /* an auto-picked stream that failed: the next one, nobody pressing OK */
     return;
@@ -7710,6 +7865,7 @@ void player_tick(float dt) {
   VidState vs = video_state();
   if (P.started && !P.failed && !P.pictured && video_live()) {
     P.pictured = 1;
+    qualN = 0;
     autoFromStart = 0; /* (it began from the start: a later retry resumes from where it got to) */
     if (!P.isTrailer && strcmp(P.type, "other"))
       sb_remember_stream(P.id, P.vid, &P.st); /* only a stream that played is Resume's (the P2P one itself, resolved
@@ -9078,7 +9234,7 @@ static void draw_osd(void) {
     int fi = P.mode == 1 && P.row == 0 ? P.bIdx : -1;
     if (P.mode == 2 && P.tray.kind) {
       int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind;
-      fi = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 2 ? "src" : ak == 3 ? "aud" : "subs");
+      fi = btn_index(tray_btn(ak));
     }
     float fa = P.focA.v * fminf(1, kf(P.focFadeAt, .24f, C_EASE, 0));
     {
@@ -9293,7 +9449,7 @@ static float item_w(TItem *it, int ak) {
   float tw = text_width(it->lb, 27, 700, 0),
         sw = it->sub[0] ? text_width(it->sub, 23, 600, 0) : 0; /* (a chip's two lines: the wider one) */
   float w = 20 + (it->tool ? 0 : 36) + (tw > sw ? tw : sw) + (it->vl[0] ? 16 + text_width(it->vl, 22, 700, 0) : 0) +
-            (it->sw ? 14 + 22 : 0) + 28;
+            (it->sw ? 14 + 22 : 0) + 34; /* (draw_card leaves 30 after the words) */
   (void)ak;
   return it->ww = w < 240 ? 240 : w;
 }
@@ -10249,10 +10405,7 @@ void player_ptr(int type, float x, float y) {
       return;
     }
     if (down) {
-      int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind, ob = btn_index(ak == 1 || ak == 5 ? "eps"
-                                                                            : ak == 2          ? "src"
-                                                                            : ak == 3          ? "aud"
-                                                                                               : "subs");
+      int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind, ob = btn_index(tray_btn(ak));
       close_tray();
       if (onBtns)
         for (int i = 0; i < P.nbtn; i++)

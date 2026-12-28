@@ -15,6 +15,7 @@ void audiolang_langs(const char *type, const char *id, BestLangs *out);
 /* the title's original language as a 3-letter code: "" while not known (asked for now), "-" when TMDB has none we
    read (or lookups can't run: no key) */
 const char *audiolang_original(const char *type, const char *id);
+int audiolang_subbed(void); /* "watchMode" sub: films in their original sound with subtitles, not dubbed */
 void audiolang_prefetch(const char *type, const char *id); /* only while Force original language is on */
 unsigned audiolang_version(void); /* bumps when an original language arrives */
 #endif

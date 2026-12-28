@@ -497,7 +497,8 @@ typedef uint64_t LangMask;
 #define LBIT(i) (UINT64_C(1) << (i))
 /* "tamil subs", "subs tamil", "hindi esub": the word names the subtitles, not the sound */
 static int subs_word(const char *p, size_t n) {
-  static const char *const W[] = { "sub", "subs", "subbed", "subtitle", "subtitles", "esub", "esubs", "sdh", NULL };
+  static const char *const W[] = { "sub",       "subs",      "subbed",   "subtitle", "subtitles", "esub", "esubs", "sdh",
+                                   "legendado", "legendada", "legendas", "legenda",  "leg",       NULL };
   for (int k = 0; W[k]; k++)
     if (strlen(W[k]) == n && !strncmp(p, W[k], n))
       return 1;
@@ -619,9 +620,26 @@ static LangMask codes_named(const char *raw) {
   }
   return m;
 }
+/* Brazilian releases: "Dublado" / "Dublada" is Portuguese sound whatever stands beside it ("Dublado e Legendado"), so
+   is "Dual \xc3\x81udio" with its accent; "PT-BR" is the sound unless a word beside it says subtitles; "Legendado" alone
+   is the original sound, and the flag beside it is the subtitles' */
+static int br_dubbed(const char *l) {
+  return has_word(l, "dublado") || has_word(l, "dublada") || strstr(l, "dual \xc3\xa1udio") ||
+         strstr(l, "dual \xc3\x81udio") || audio_word(l, "pt br") || audio_word(l, "ptbr");
+}
+static int br_subbed(const char *l) {
+  return has_word(l, "legendado") || has_word(l, "legendada") || has_word(l, "legendas") || has_word(l, "legenda");
+}
 static LangMask langs_named(const char *raw, const char *l) {
   int strict = curLangs != NULL, nl = strict ? NLANG : NLANG_WEB, otherIndian = 0;
   LangMask m = strict ? codes_named(raw) : 0; /* (the web app reads no codes) */
+  int por = lang_index("por"), porSubs = 0;
+  if (strict) {
+    if (br_dubbed(l))
+      m |= LBIT(por);
+    else
+      porSubs = br_subbed(l);
+  }
   for (int i = 0; i < nl; i++) {
     int f = (m & LBIT(i)) != 0;
     for (int k = 0; k < 9 && LANG[i].w[k] && !f; k++)
@@ -635,7 +653,7 @@ static LangMask langs_named(const char *raw, const char *l) {
   }
   for (int i = 0; i < nl; i++)
     if (!(m & LBIT(i)) && ((LANG[i].flag && strstr(raw, LANG[i].flag)) || (LANG[i].flag2 && strstr(raw, LANG[i].flag2))) &&
-        !(strict && LANG[i].indian && otherIndian))
+        !(strict && LANG[i].indian && otherIndian) && !(i == por && porSubs))
       m |= LBIT(i); /* a flag (India's: Hindi, unless another Indian language is named) */
   return m;
 }
@@ -663,7 +681,7 @@ static int tier_of(const char *raw, const char *l, LangMask *mOut) {
     *mOut = m;
   if (ip < 0)
     return -1;
-  if (m & LBIT(ip))
+  if ((m & LBIT(ip)) || (curLangs->orig && (!m || multi)))
     return 0;
   if (ifb >= 0 && (m & LBIT(ifb)))
     return 1;
@@ -780,7 +798,8 @@ static int rate(const Stream *s, const TvCaps *c, double mbps, double dur, BestR
     if (sp)
       *sp = 0;
   }
-  if (r > ceiling_of(c, curOrd))
+  int over = r > ceiling_of(c, curOrd);
+  if (over && (!curOrd || !curOrd->soft || r > ceiling_of(c, NULL)))
     return 0; /* above the panel's resolution (or the ceiling the user set): left out */
   double sc = by_res(rr, 400, 340, 300, 200, 80);
   if (!r)
@@ -853,6 +872,7 @@ static int rate(const Stream *s, const TvCaps *c, double mbps, double dur, BestR
   o->sized = mb > 0;
   o->tier = curLangs ? tier_of(t, l, NULL) : -1;
   o->rank = qrank;
+  o->over = over;
   o->place = 0;
   if (resOut)
     *resOut = r;
@@ -953,6 +973,8 @@ static int better_rate(const BestRate *candidate, const BestRate *best, const Be
     return 1;
   int fits = fits_line(candidate);
   int bestFits = fits_line(best);
+  if (candidate->over != best->over)
+    return candidate->over < best->over;
   if (fits != bestFits)
     return fits;
   int pd = pref_cmp(candidate, best, ord, 1);
@@ -1092,6 +1114,8 @@ static int better_ord(const BestRate *candidate, const BestRate *best, const Bes
   if (!langFirst && fits != bestFits)
     return fits;
   if (!langFirst) {
+    if (candidate->over != best->over)
+      return candidate->over < best->over;
     int pd = pref_cmp(candidate, best, ord, 0);
     if (pd)
       return pd > 0;
@@ -1110,6 +1134,8 @@ static int better_ord(const BestRate *candidate, const BestRate *best, const Bes
     if (d)
       return d > 0;
     if (i == 0 && langFirst) {
+      if (candidate->over != best->over)
+        return candidate->over < best->over; /* (above the user's ceiling: only when the language has nothing else) */
       if (fits != bestFits)
         return fits;
       int pd = pref_cmp(candidate, best, ord, 0);
@@ -1176,6 +1202,31 @@ const Stream *best_pick_l(const Stream *const *list, int n, double durMin, const
   BestOrder ord;
   best_order_load(&ord); /* the setting as it is now */
   return best_pick_o(list, n, durMin, c, mbps, out, langs, &ord);
+}
+int best_res_level(const Stream *s) {
+  char t[2048];
+  best_stream_info(s, t, sizeof t);
+  return res_n(best_res_of(t));
+}
+#define RES_PICK_MAX 2048
+const Stream *best_pick_res(const Stream *const *list, int n, int res, double durMin, const TvCaps *c, double mbps,
+                            BestRate *out, const BestLangs *langs, const BestOrder *ord) {
+  if (!c)
+    c = best_caps();
+  TvCaps any = c ? *c : FALLBACK;
+  any.maxRes = 4320;
+  BestOrder o = *ord;
+  o.res = 0;
+  const Stream **of = n > 0 && n <= RES_PICK_MAX ? malloc((size_t)n * sizeof *of) : NULL;
+  if (!of)
+    return NULL;
+  int k = 0;
+  for (int i = 0; i < n; i++)
+    if (list[i] && list[i]->url[0] && best_res_level(list[i]) == res)
+      of[k++] = list[i];
+  const Stream *s = best_pick_o(of, k, durMin, &any, mbps, out, langs, &o);
+  free(of);
+  return s;
 }
 void best_first_reset(BestFirst *f) {
   memset(f, 0, sizeof *f);
@@ -1314,7 +1365,7 @@ int best_hide_filter(Stream *items, int n, int (*keep)(const Stream *)) {
 }
 #endif
 int best_langs_eq(const BestLangs *a, const BestLangs *b) {
-  return !strcmp(a->pri, b->pri) && !strcmp(a->fb, b->fb) && !strcmp(a->subs, b->subs);
+  return !strcmp(a->pri, b->pri) && !strcmp(a->fb, b->fb) && !strcmp(a->subs, b->subs) && a->orig == b->orig;
 }
 /* What an early pick has to be (see decide). Each test is the pick's own: the first tier of best_pick (res == the
    panel's), its "fits the line" rule (fits_line, here with a measured line), its mute / stand-in flags and its
@@ -1589,7 +1640,8 @@ int best_dts_mode(void) {
 #ifndef SB_BEST_PURE
 /* the preferences from the store into o (best_order_for cleared them) */
 static void best_prefs_read(BestOrder *o) {
-  const char *pr = store_get("prefRes", "auto");
+  const char *pr = store_get("prefRes", SB_PREF_RES_DEFAULT);
+  o->soft = SB_PREF_RES_SOFT;
   o->res = !strcmp(pr, "2160") ? 2160 : !strcmp(pr, "1080") ? 1080 : !strcmp(pr, "720") ? 720 : 0;
   const char *pt = store_get("prefStreamType", "both");
   o->stype = !strcmp(pt, "debrid") ? 1 : !strcmp(pt, "p2p") ? 2 : 0;
@@ -1616,7 +1668,7 @@ static void best_prefs_read(BestOrder *o) {
   o->qmask = m == 15u ? 0 : m; /* none (or all) ticked: no effect */
 }
 void best_order_load(BestOrder *o) {
-  best_order_for(store_get("autoBestRank", "picture"), store_get("autoBestOrder", ""), o);
+  best_order_for(store_get("autoBestRank", SB_BEST_RANK_DEFAULT), store_get("autoBestOrder", ""), o);
   best_prefs_read(o);
 }
 int best_switch_on(void) {
@@ -2122,6 +2174,9 @@ static int was_skipped(const Stream *s) {
       return 1;
   return 0;
 }
+int best_was_skipped(const Stream *s) {
+  return was_skipped(s);
+}
 static struct {
   unsigned tok;
   int on, done, fin, wait, said3, t12, t30, dur, durKnown, first, hasUse, tGrace;
@@ -2397,13 +2452,79 @@ static void on_caps(const TvCaps *c, void *ud) {
     return;
   sb_streams_ex(F.type, F.vid, on_part, on_done, on_ans, ud);
 }
+/* ---- the choice made ahead (the title page) ---- */
+#define AHEAD_KEEP 600 /* s: a debrid address is good for hours, the list it came from for a while */
+static struct {
+  unsigned tok; /* running for it */
+  int have;
+  double at;
+  char type[16], vid[80];
+  Stream s;
+  BestRate r;
+  BestLangs langs;
+  BestOrder ord;
+  int first, noLangList;
+} A;
+static void ahead_done(const Stream *s, const BestRate *r, void *ud) {
+  (void)ud;
+  A.tok = 0;
+  A.have = s && r;
+  if (!A.have)
+    return; /* nothing found: Play asks again, and says why */
+  A.s = *s;
+  A.r = *r;
+  A.at = app_now();
+}
+/* the preferences it was made with are still the ones in use */
+static int ahead_same(const char *type, const char *vid) {
+  BestLangs l;
+  BestOrder o;
+  audiolang_langs(type, vid, &l);
+  best_order_load(&o);
+  return !strcmp(A.type, type) && !strcmp(A.vid, vid) && best_langs_eq(&l, &A.langs) && !memcmp(&o, &A.ord, sizeof o) &&
+         A.first == best_first_on() && A.noLangList == !strcmp(store_get("autoBestNoLang", "play"), "list");
+}
+void best_ahead(const char *type, const char *vid, int durMin) {
+  if ((A.tok || (A.have && app_now() - A.at < AHEAD_KEEP)) && ahead_same(type, vid))
+    return;
+  if (F.on && F.tok != A.tok)
+    return; /* a choice someone is waiting for */
+  A.have = 0;
+  unsigned tok = best_choose_preferred(type, vid, durMin, NULL, ahead_done, NULL, NULL);
+  A.tok = F.on && F.tok == tok ? tok : 0;
+  snprintf(A.type, sizeof A.type, "%s", type);
+  snprintf(A.vid, sizeof A.vid, "%s", vid);
+  audiolang_langs(type, vid, &A.langs);
+  best_order_load(&A.ord);
+  A.first = best_first_on();
+  A.noLangList = !strcmp(store_get("autoBestNoLang", "play"), "list");
+}
 unsigned best_choose(const char *type, const char *vid, int durMin, BestStatusCb status, BestDoneCb done, void *ud) {
+  if (A.tok && F.on && !F.fin && F.tok == A.tok && ahead_same(type, vid)) { /* still running: it is the caller's now */
+    unsigned tok = A.tok;
+    A.tok = 0;
+    F.status = status;
+    F.cb = done;
+    F.ud = ud;
+    say();
+    return tok;
+  }
+  if (A.have && app_now() - A.at < AHEAD_KEEP && !was_skipped(&A.s) && ahead_same(type, vid)) {
+    A.have = 0;
+    Stream pick = A.s;
+    BestRate r = A.r;
+    r.s = &pick;
+    fprintf(stderr, "[best] chosen ahead: %s\n", r.sum);
+    done(&pick, &r, ud);
+    return 0;
+  }
   return best_choose_preferred(type, vid, durMin, status, done, ud, NULL);
 }
 unsigned best_choose_preferred(const char *type, const char *vid, int durMin, BestStatusCb status, BestDoneCb done,
                                void *ud, int (*prefer)(const Stream *s)) {
   static unsigned tokN;
   flow_end();
+  A.tok = 0; /* (one made ahead that was still running ended with it) */
   memset(&F, 0, sizeof F);
   audiolang_langs(type, vid, &F.langs); /* the user's audio and subtitle languages, for this choice (from the
                                            arguments: F was just cleared) */
@@ -2428,6 +2549,8 @@ unsigned best_choose_preferred(const char *type, const char *vid, int durMin, Be
   return tok;
 }
 void best_choose_cancel(unsigned tok) {
+  if (!tok)
+    return;
   if (F.on && F.tok == tok)
     flow_end();
 }

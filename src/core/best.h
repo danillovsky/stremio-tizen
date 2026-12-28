@@ -48,6 +48,15 @@ void best_speed_cancel(void); /* stops the downloads; cb is not called */
 #ifndef SB_BEST_ON_BY_DEFAULT
 #define SB_BEST_ON_BY_DEFAULT 0 /* target.h: 1 where autoplay is on until switched off (no guide turns it on) */
 #endif
+#ifndef SB_BEST_RANK_DEFAULT
+#define SB_BEST_RANK_DEFAULT "picture" /* target.h: "autoBestRank" until chosen */
+#endif
+#ifndef SB_PREF_RES_DEFAULT
+#define SB_PREF_RES_DEFAULT "auto" /* target.h: "prefRes" until chosen */
+#endif
+#ifndef SB_PREF_RES_SOFT
+#define SB_PREF_RES_SOFT 0 /* target.h: 1 where a stream above prefRes is a last resort instead of left out */
+#endif
 int best_on(void); /* the setting; where it is on by default, the first call also measures the line */
 int best_switch_on(void); /* the setting as it stands (unset: the platform's default), nothing started */
 int best_first_on(void); /* Automatic pick (Settings > Playback) is "First in the addon's list" */
@@ -56,7 +65,7 @@ int best_first_on(void); /* Automatic pick (Settings > Playback) is "First in th
 typedef struct {
   const Stream *s;
   double sc, need, cap;
-  int mute, res, weak, sized, tier, rank, place;
+  int mute, res, weak, sized, tier, rank, place, over; /* over: above the ceiling the user set (BestOrder.soft) */
   char sum[192];
 } BestRate; /* mute: its text names only DTS / TrueHD and this TV can't decode it; res: the resolution read from its
                text (0 none); weak: it plays, but on a stand-in (the sound is another track), or not at all (AV1, or
@@ -76,6 +85,7 @@ const Stream *best_pick(const Stream *const *list, int n, double durMin, const T
    screen and the Play choice keep their own copy, so one never scores with another's (core/audiolang.h fills it) */
 typedef struct {
   char pri[4], fb[4], subs[4];
+  int orig; /* the original sound is wanted (subtitled): a stream naming no language, or multi, is as good as pri */
 } BestLangs;
 const Stream *best_pick_l(const Stream *const *list, int n, double durMin, const TvCaps *c, double mbps, BestRate *out,
                           const BestLangs *langs);
@@ -91,6 +101,7 @@ typedef struct {
   int res;
   unsigned qmask;
   int stype;
+  int soft; /* streams above res are kept, behind every other one in the same language (never above the panel) */
 } BestOrder;
 #define BEST_Q_REMUX 1u
 #define BEST_Q_BLURAY 2u
@@ -161,6 +172,12 @@ int best_langs_eq(const BestLangs *a, const BestLangs *b);
 #define BEST_TIER_HIDDEN 4 /* best_lang_tier's 0..3, then "kept but not listed" (Sources in these languages only) */
 /* the tier a list files a stream under: best_lang_tier, or BEST_TIER_HIDDEN while the setting hides it (not showAll) */
 int best_src_tier(const Stream *s, const BestLangs *langs, int showAll);
+/* the player's Quality list: a stream's picture as 2160, 1440, 1080, 720 or 480 lines, 0 when its text names none; and
+   the best of the streams of exactly that picture, by the user's own order and languages. Neither the ceiling nor the
+   panel leaves one out: the viewer asked for it */
+int best_res_level(const Stream *s);
+const Stream *best_pick_res(const Stream *const *list, int n, int res, double durMin, const TvCaps *c, double mbps,
+                            BestRate *out, const BestLangs *langs, const BestOrder *ord);
 int best_tiers_hidden(const signed char *tier, int n); /* how many of n tiers are BEST_TIER_HIDDEN */
 /* "Sources in these languages only": 1 when the stream's text clearly names an audio language and none of codes (n
    3-letter codes). Not hidden: no language named, a chosen one named, MULTI / dual audio, subtitles only */
@@ -208,6 +225,10 @@ unsigned best_choose(const char *type, const char *vid, int durMin, BestStatusCb
 unsigned best_choose_preferred(const char *type, const char *vid, int durMin, BestStatusCb status, BestDoneCb done,
                                void *ud, int (*prefer)(const Stream *s));
 void best_choose_cancel(unsigned tok);
+/* the title page at rest: the choice for vid made ahead, so Play starts at once. best_choose for the same video takes
+   the answer (10 minutes, same preferences) or carries on with the choice still running; any other choice drops it */
+void best_ahead(const char *type, const char *vid, int durMin);
+int best_was_skipped(const Stream *s); /* it failed lately (best_skip): left out of every pick */
 void best_skip(
     const char *url); /* a stream that failed to play: left out of the next choices (until the app restarts) */
 

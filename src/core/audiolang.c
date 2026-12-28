@@ -182,19 +182,23 @@ const char *audiolang_original(const char *type, const char *id) {
   ask(key);
   return "";
 }
+int audiolang_subbed(void) {
+  return !strcmp(store_get("watchMode", "dub"), "sub");
+}
 void audiolang_prefetch(const char *type, const char *id) {
-  if (audiolang_auto() && audiolang_force())
+  if (audiolang_auto() && (audiolang_force() || audiolang_subbed()))
     (void)audiolang_original(type, id);
 }
 void audiolang_for(const char *type, const char *id, char pri[4], char fb[4]) {
   pri[0] = fb[0] = 0;
   if (!audiolang_auto())
     return;
-  const char *def = store_get("defaultAudioTrack", "eng");
+  /* "Subtitled": the original sound, English until the title's own language is known */
+  const char *def = audiolang_subbed() ? "eng" : store_get("defaultAudioTrack", "eng");
   if (!*def)
     def = "eng";
   snprintf(pri, 4, "%s", def);
-  if (!audiolang_force())
+  if (!audiolang_force() && !audiolang_subbed())
     return;
   const char *o = audiolang_original(type, id);
   if (!o[0] || o[0] == '-' || !strcmp(o, def) || (!strcmp(o, "por") && !strcmp(def, "pob")))
@@ -206,4 +210,5 @@ void audiolang_langs(const char *type, const char *id, BestLangs *out) {
   memset(out, 0, sizeof *out);
   audiolang_for(type, id, out->pri, out->fb);
   snprintf(out->subs, sizeof out->subs, "%s", store_get("subsLang", ""));
+  out->orig = out->pri[0] && audiolang_subbed();
 }

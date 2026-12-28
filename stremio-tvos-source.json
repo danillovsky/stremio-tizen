@@ -26,12 +26,12 @@
         {
           "version": "3.2.2",
           "buildVersion": "3.2.2",
-          "date": "2026-12-14",
-          "localizedDescription": "Versão 1.1: foco nativo do tvOS com o som de navegação do sistema, arraste na barra de tempo com o Siri Remote, rolagem mais controlada, painéis de Chaves e QR que abrem na hora e troca de abas mais ágil.",
-          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa",
-          "size": 19777126,
+          "date": "2026-12-28",
+          "localizedDescription": "Versão 1.2: OK no título já reproduz, dublado primeiro ou legendado se não houver dublagem, em 1080p. Troca de fonte sozinha quando uma falha e botão Qualidade no player, até 4K.",
+          "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.2/Stremio-tvOS.ipa",
+          "size": 19781073,
           "minOSVersion": "15.0",
-          "sha256": "e5d091bb229374dc6cdd624bba246a503e68b93e0d364a13b37b59c0f88b1015"
+          "sha256": "4c2dbef8b8a1bb1576775e625695c52ca36b3259258fd489689ee4cf2e356ce7"
         },
         {
           "version": "3.2.1",
@@ -45,10 +45,10 @@
         }
       ],
       "version": "3.2.2",
-      "versionDate": "2026-12-14",
-      "versionDescription": "Versão 1.1: arraste na barra de tempo com o Siri Remote, veja qual cartão está em foco em Continuar assistindo e passe pelos títulos com som de navegação e transições mais rápidas.",
-      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.1/Stremio-tvOS.ipa",
-      "size": 19777126,
+      "versionDate": "2026-12-28",
+      "versionDescription": "Versão 1.2: OK no título já reproduz, dublado primeiro ou legendado se não houver dublagem, em 1080p. Troca de fonte sozinha quando uma falha e botão Qualidade no player, até 4K.",
+      "downloadURL": "https://github.com/danillovsky/stremio-tvos/releases/download/v1.2/Stremio-tvOS.ipa",
+      "size": 19781073,
       "minOSVersion": "15.0"
     }
   ],

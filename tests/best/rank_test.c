@@ -87,6 +87,65 @@ static void order(const char *list, const char *exp) {
   } else
     printf("ok   parse \"%s\"\n", list ? list : "(null)");
 }
+/* the Apple TV's defaults: the language first, 1080p a soft ceiling; sub: "Subtitled" (the original sound) */
+static int picktv(Stream *st, int n, int sub) {
+  const Stream *ptr[8];
+  for (int i = 0; i < n; i++)
+    ptr[i] = &st[i];
+  BestOrder o;
+  best_order_for("lang", "", &o);
+  o.res = 1080;
+  o.soft = 1;
+  BestLangs L = { "por", "", "pob", 0 };
+  if (sub) {
+    snprintf(L.pri, sizeof L.pri, "eng");
+    L.orig = 1;
+  }
+  BestRate r;
+  const Stream *b = best_pick_o(ptr, n, durMin, tvc, lineMbps, &r, &L, &o);
+  return b ? (int)(b - st) : -1;
+}
+static void tvos(void) {
+  tvc = &TV4K;
+  lineMbps = 500;
+  durMin = 100;
+  Stream a[] = { mk("A", "Film 2160p WEB-DL", 20, 0), mk("A", "Film 1080p WEB-DL", 6, 0),
+                 mk("A", "Film 720p WEB-DL Dublado", 2, 0), mk("A", "Film 1080p WEB-DL Dublado", 5, 0),
+                 mk("A", "Film 2160p WEB-DL Dublado", 22, 0) };
+  want("dubbed, 1080p before 4K", picktv(a, 5, 0), 3);
+  want("dubbed in 720p before subtitled in 1080p", picktv(a, 3, 0), 2);
+  want("no dub: subtitled in 1080p", picktv(a, 2, 0), 1);
+  want("subtitled wanted: never the dub", picktv(a, 5, 1), 1);
+  want("only 4K: played all the same", picktv(a, 1, 0), 0);
+  Stream d[] = { mk("A", "Film 1080p WEB-DL", 6, 0), mk("A", "Film 2160p WEB-DL Dublado", 22, 0) };
+  want("the dub only in 4K: the dub", picktv(d, 2, 0), 1);
+  Stream b[] = { mk("A", "Film 1080p Legendado \xf0\x9f\x87\xa7\xf0\x9f\x87\xb7", 6, 0),
+                 mk("A", "Film 720p Dublado e Legendado", 2, 0) };
+  want("Legendado with the flag is no dub", picktv(b, 2, 0), 1);
+  want("... and is the original sound", picktv(b, 2, 1), 0);
+  Stream c[] = { mk("A", "Film 1080p WEB-DL", 6, 0), mk("A", "Film 720p PT-BR", 2, 0) };
+  want("PT-BR is Portuguese sound", picktv(c, 2, 0), 1);
+  Stream e[] = { mk("A", "Film 1080p WEB-DL", 6, 0), mk("A", "Film 720p Legendas PT-BR", 2, 0) };
+  want("Legendas PT-BR is not", picktv(e, 2, 0), 0);
+  Stream f[] = { mk("A", "Film 1080p WEB-DL", 6, 0), mk("A", "Film 720p Dual \xc3\x81udio", 2, 0) };
+  want("Dual \xc3\x81udio has the dub", picktv(f, 2, 0), 1);
+  /* the Quality list: exactly that picture, whatever the ceiling and the panel */
+  const Stream *ptr[5];
+  for (int i = 0; i < 5; i++)
+    ptr[i] = &a[i];
+  BestOrder o;
+  best_order_for("lang", "", &o);
+  o.res = 1080;
+  BestLangs L = { "por", "", "pob", 0 };
+  static const TvCaps HD = { 1080, 0, 0, 0, 1, 1, 0, 0 };
+  BestRate r;
+  const Stream *q = best_pick_res(ptr, 5, 2160, durMin, &HD, lineMbps, &r, &L, &o);
+  want("Quality 4K on a 1080p panel", q ? (int)(q - a) : -1, 4);
+  q = best_pick_res(ptr, 5, 720, durMin, &HD, lineMbps, &r, &L, &o);
+  want("Quality 720p", q ? (int)(q - a) : -1, 2);
+  q = best_pick_res(ptr, 5, 1440, durMin, &HD, lineMbps, &r, &L, &o);
+  want("Quality with no such picture", q ? (int)(q - a) : -1, -1);
+}
 int main(void) {
   /* the language against the picture: a 2160p stream with no language named, a 1080p one in Portuguese */
   Stream lg[2] = { mk("A", "Movie 2160p WEB-DL HDR10 English", 20, 0),
@@ -385,6 +444,7 @@ int main(void) {
     puts("FAIL an unknown rank is picture");
     fails++;
   }
+  tvos();
   puts(fails ? "FAILED" : "all passed");
   return fails != 0;
 }
