@@ -5,7 +5,7 @@
   <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip"><img src="docs/installer/windows-en.svg" alt="Download for Windows" height="64"></a>&nbsp;&nbsp;
   <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip"><img src="docs/installer/mac-en.svg" alt="Download for Mac" height="64"></a>
 </p>
-<p align="center"><sub>The installer comes with the latest version of the TV app inside.<br><a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Intel.zip">Mac with an Intel chip</a> · <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Stremio-Tizen.tpk">Only the TV app (.tpk)</a></sub></p>
+<p align="center"><sub>The installer comes with the latest version of the TV app inside. On a Mac: Apple chip (M1 or newer).<br><a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Stremio-Tizen.tpk">Only the TV app (.tpk)</a></sub></p>
 
 An unofficial Stremio client for Samsung TVs, with the interface and features of [stremio-tvos](https://github.com/danillovsky/stremio-tvos), the Apple TV version. It is a native app written in C, based on [Origin](https://github.com/betterstremio/origin).
 
@@ -19,7 +19,7 @@ An unofficial Stremio client for Samsung TVs, with the interface and features of
 
 | Version | Date | What's new | Download |
 | --- | --- | --- | --- |
-| 1.1 (preview) | Dec 28, 2026 | Installer for Mac and Windows. Fixes aimed at TVs from 2021 on: memory, video window, closing a film; after a crash, a code on the screen | [Windows](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Windows.zip) · [Mac](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) · [Mac Intel](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Intel.zip) · [TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Stremio-Tizen.tpk) |
+| 1.1 (preview) | Dec 28, 2026 | Installer for Mac and Windows. Fixes aimed at TVs from 2021 on: memory, video window, closing a film; after a crash, a code on the screen | [Windows](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Windows.zip) · [Mac](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) · [TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Stremio-Tizen.tpk) |
 | 1.0 (preview) | Dec 28, 2026 | First version for Samsung TVs, with the features of the Apple TV version 1.2 | [Download TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.0/Stremio-Tizen.tpk) |
 
 ## Features
@@ -44,7 +44,7 @@ An unofficial Stremio client for Samsung TVs, with the interface and features of
 
 **With the installer** (Mac or Windows): the app is already selected, and the window explains each step.
 
-1. Download the installer for [Mac](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) ([Intel](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Intel.zip)) or [Windows](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip), extract everything and open it.
+1. Download the installer for [Mac](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) or [Windows](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip), extract everything and open it.
 2. On the TV, open **Apps**, type **12345**, turn **Developer mode** on and enter the number the installer shows. Restart the TV by holding the power button.
 3. The installer finds the TV by itself; you can also type its IP. Click **Install**.
 4. The first time, sign in to your Samsung account on the page that opens in the browser.
@@ -109,7 +109,7 @@ Licensed under [GPL-3.0](LICENSE).
   <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip"><img src="docs/installer/windows-pt.svg" alt="Baixar para Windows" height="64"></a>&nbsp;&nbsp;
   <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip"><img src="docs/installer/mac-pt.svg" alt="Baixar para Mac" height="64"></a>
 </p>
-<p align="center"><sub>O instalador já vem com a última versão do app da TV.<br><a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Intel.zip">Mac com chip Intel</a> · <a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Stremio-Tizen.tpk">Só o app da TV (.tpk)</a></sub></p>
+<p align="center"><sub>O instalador já vem com a última versão do app da TV. No Mac: chip Apple (M1 ou mais novo).<br><a href="https://github.com/danillovsky/stremio-tizen/releases/latest/download/Stremio-Tizen.tpk">Só o app da TV (.tpk)</a></sub></p>
 
 Um cliente não oficial do Stremio para TVs Samsung, com a interface e as funções do [stremio-tvos](https://github.com/danillovsky/stremio-tvos), a versão para Apple TV. É um app nativo escrito em C, baseado no [Origin](https://github.com/betterstremio/origin).
 
@@ -123,7 +123,7 @@ Um cliente não oficial do Stremio para TVs Samsung, com a interface e as funç�
 
 | Versão | Data | Novidades | Baixar |
 | --- | --- | --- | --- |
-| 1.1 (prévia) | 28/12/2026 | Instalador para Mac e Windows. Correções voltadas às TVs de 2021 em diante: memória, janela do vídeo, fechar um filme; depois de uma queda, um código na tela | [Windows](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Windows.zip) · [Mac](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) · [Mac Intel](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Intel.zip) · [TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Stremio-Tizen.tpk) |
+| 1.1 (prévia) | 28/12/2026 | Instalador para Mac e Windows. Correções voltadas às TVs de 2021 em diante: memória, janela do vídeo, fechar um filme; depois de uma queda, um código na tela | [Windows](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Windows.zip) · [Mac](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) · [TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.1/Stremio-Tizen.tpk) |
 | 1.0 (prévia) | 28/12/2026 | Primeira versão para TVs Samsung, com as funções da versão 1.2 do Apple TV | [Baixar TPK](https://github.com/danillovsky/stremio-tizen/releases/download/v1.0/Stremio-Tizen.tpk) |
 
 ## Funções
@@ -148,7 +148,7 @@ Um cliente não oficial do Stremio para TVs Samsung, com a interface e as funç�
 
 **Com o instalador** (Mac ou Windows): o app já vem selecionado, e a janela explica cada passo.
 
-1. Baixe o instalador para [Mac](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) ([Intel](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Intel.zip)) ou [Windows](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip), extraia tudo e abra.
+1. Baixe o instalador para [Mac](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Mac-Apple-Silicon.zip) ou [Windows](https://github.com/danillovsky/stremio-tizen/releases/latest/download/Instalador-Stremio-TV-Windows.zip), extraia tudo e abra.
 2. Na TV, abra **Apps**, digite **12345**, ligue o **Developer mode** e coloque o número que o instalador mostra. Reinicie a TV segurando o botão de ligar.
 3. O instalador acha a TV sozinho; você também pode digitar o IP dela. Clique em **Instalar**.
 4. Na primeira vez, entre na sua conta Samsung na página que abre no navegador.
